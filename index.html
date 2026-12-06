@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard MSS 4G</title>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --sidebar-width: 265px;
+      --sidebar-collapsed: 78px;
+      --sidebar-bg: #0f172a;
+      --sidebar-surface: #1e293b;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #38bdf8;
+      --primary-grad: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: linear-gradient(180deg, #0f172a 0%, #131c31 100%);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 14px;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.15);
+      z-index: 20;
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .sidebar.collapsed {
+      width: var(--sidebar-collapsed);
+      padding: 20px 10px;
+    }
+
+    /* Brand Header */
+    .brand-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 20px 8px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 10px;
+      background: var(--primary-grad);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      transition: opacity 0.2s ease;
+    }
+
+    .brand-text span:first-child {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #ffffff;
+    }
+
+    .brand-text span:last-child {
+      font-size: 0.7rem;
+      color: var(--accent-blue);
+      font-weight: 500;
+      letter-spacing: 0.5px;
+    }
+
+    .sidebar.collapsed .brand-text {
+      opacity: 0;
+      width: 0;
+      display: none;
+    }
+
+    /* Toggle Collapse Button */
+    .toggle-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .sidebar.collapsed .brand-wrapper {
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Menu Section Labels */
+    .menu-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      padding: 10px 12px 6px 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .sidebar.collapsed .menu-label {
+      text-align: center;
+      padding: 10px 0 6px 0;
+      font-size: 0.6rem;
+    }
+
+    /* Navigation Links */
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sidebar a.nav-link {
+      width: 100%;
+      padding: 11px 14px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border-radius: 12px;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sidebar a.nav-link i {
+      min-width: 20px;
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar a.nav-link:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+    }
+
+    .sidebar a.nav-link:hover i {
+      transform: translateX(2px);
+    }
+
+    .sidebar a.nav-link.active {
+      background: var(--primary-grad);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.55);
+    }
+
+    .sidebar.collapsed a.nav-link {
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .sidebar.collapsed a.nav-link span {
+      display: none;
+    }
+
+    /* Sidebar Footer */
+    .sidebar-footer {
+      padding: 14px 12px 4px 12px;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: opacity 0.2s ease;
+    }
+
+    .sidebar-footer .footer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background-color: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .sidebar.collapsed .sidebar-footer {
+      display: none;
+    }
+
+    /* Main Content Wrapper */
+    .main-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      height: 54px;
+      min-height: 54px;
+      background-color: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .page-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .page-title .pill {
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: #eff6ff;
+      color: #2563eb;
+      font-weight: 600;
+    }
+
+    .topbar-date {
+      font-size: 0.8rem;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Main Content Container */
+    .main-content {
+      flex: 1;
+      width: 100%;
+      background-color: #ffffff;
+      position: relative;
+    }
+
+    /* Iframe */
+    .content-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Menu Side -->
+  <aside class="sidebar" id="sidebar">
+    <!-- Container Atas: Logo & Navigasi -->
+    <div class="sidebar-top">
+      <div class="brand-wrapper">
+        <div class="brand">
+          <div class="brand-logo">
+            <i data-lucide="radio-tower" width="20" height="20"></i>
+          </div>
+          <div class="brand-text">
+            <span>BAKTI MSS 4G</span>
+            <span>OPERATIONAL PORTAL</span>
+          </div>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()" title="Kecilkan / Perbesar Menu">
+          <i data-lucide="panel-left-close" id="toggleIcon" width="16" height="16"></i>
+        </button>
+      </div>
+      
+      <!-- MENU NAVIGASI -->
+      <div class="nav-list">
+        <div class="menu-label">Monitoring</div>
+
+        <a href="sitem/sitem.html" target="dashboardFrame" class="nav-link active" onclick="setActive(this, 'Site Management')" title="Site Management">
+          <i data-lucide="building-2" width="19" height="19"></i>
+          <span>Site Management</span>
+        </a>
+        
+        <a href="kpi/kpi.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'KPI SLA')" title="KPI SLA">
+          <i data-lucide="bar-chart-3" width="19" height="19"></i>
+          <span>KPI SLA</span>
+        </a>
+        
+        <a href="kebersihan/kebersihan.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'Kebersihan & CCTV')" title="Kebersihan & CCTV">
+          <i data-lucide="sparkles" width="19" height="19"></i>
+          <span>Kebersihan & CCTV</span>
+        </a>
+		
+		<a href="kebersihan2/index.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'Kebersihan & CCTV')" title="Kebersihan & CCTV">
+          <i data-lucide="sparkles" width="19" height="19"></i>
+          <span>Kebersihan 2</span>
+        </a>
+
+        <div class="menu-label" style="margin-top: 8px;">Maintenance & Ticket</div>
+        
+        <a href="pm/pm.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'Preventive Maintenance')" title="Preventive Maintenance">
+          <i data-lucide="wrench" width="19" height="19"></i>
+          <span>Preventive Maintenance</span>
+        </a>
+        
+        <a href="ticket/ticket.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'PM Ticket')" title="PM Ticket">
+          <i data-lucide="ticket" width="19" height="19"></i>
+          <span>PM Ticket</span>
+        </a>
+        
+        <a href="TTCM/index.html" target="dashboardFrame" class="nav-link" onclick="setActive(this, 'Dashboard TT CM')" title="Dashboard TT CM">
+          <i data-lucide="clipboard-list" width="19" height="19"></i>
+          <span>Dashboard TT CM</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Container Bawah: COPYRIGHT -->
+    <div class="sidebar-footer">
+      <div class="footer-badge">
+        <span class="status-dot"></span>
+        <span>BAKTI MSS 4G</span>
+      </div>
+      <div>&copy; 2026 All Rights Reserved.</div>
+      <div>Developed by <strong>Robby Rezahan</strong></div>
+    </div>
+  </aside>
+
+  <!-- Area Tampilan Utama -->
+  <div class="main-wrapper">
+    <!-- Topbar Header -->
+    <header class="topbar">
+      <div class="page-title">
+        <span class="pill">Modul Aktif</span>
+        <span id="activeModuleTitle">Site Management</span>
+      </div>
+      <div class="topbar-date">
+        <i data-lucide="calendar" width="15" height="15"></i>
+        <span id="currentDate"></span>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <iframe name="dashboardFrame" src="sitem/sitem.html" class="content-frame"></iframe>
+    </main>
+  </div>
+
+  <script>
+    // Inisialisasi Lucide Icons
+    lucide.createIcons();
+
+    // Tampilkan tanggal hari ini di Topbar
+    const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('currentDate').textContent = new Date().toLocaleDateString('id-ID', dateOptions);
+
+    // Mengubah status tombol menu aktif & judul di topbar
+    function setActive(element, title) {
+      const links = document.querySelectorAll('.nav-link');
+      links.forEach(link => link.classList.remove('active'));
+      element.classList.add('active');
+      document.getElementById('activeModuleTitle').textContent = title;
+    }
+
+    // Fitur minimize/expand sidebar
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const icon = document.getElementById('toggleIcon');
+      sidebar.classList.toggle('collapsed');
+
+      if (sidebar.classList.contains('collapsed')) {
+        icon.setAttribute('data-lucide', 'panel-left-open');
+      } else {
+        icon.setAttribute('data-lucide', 'panel-left-close');
+      }
+      lucide.createIcons();
+    }
+  </script>
+
+</body>
+</html>
