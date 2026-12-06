@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preventive Maintenance Dashboard - Telecom Site Management</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS CDN for Excel (.xlsx) Import & Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Fixed / Freeze Pane Styles (No, Site ID, Site Name) */
+        .sticky-col-1 { position: sticky; left: 0px; z-index: 20; }
+        .sticky-col-2 { position: sticky; left: 48px; z-index: 20; }
+        .sticky-col-3 { position: sticky; left: 148px; z-index: 20; box-shadow: 4px 0 6px -2px rgba(0,0,0,0.15); }
+        
+        .sticky-header-col-1 { position: sticky; left: 0px; z-index: 35; }
+        .sticky-header-col-2 { position: sticky; left: 48px; z-index: 35; }
+        .sticky-header-col-3 { position: sticky; left: 148px; z-index: 35; box-shadow: 4px 0 6px -2px rgba(0,0,0,0.25); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-500 p-2 rounded-lg text-white">
+                    <i data-lucide="radio-tower" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <h1 class="text-lg font-bold leading-tight">Preventive Maintenance Hub</h1>
+                        <div id="cloudSyncStatus" class="ml-2">
+                            <span class="inline-flex items-center text-slate-400 text-xs font-medium">
+                                <span class="w-2 h-2 rounded-full bg-slate-500 mr-1.5"></span>Connecting Cloud...
+                            </span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400">Telecommunication Site Operation & Audit Dashboard</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button onclick="paksaBukaModalPM('', 'PM1')" class="flex items-center space-x-2 bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-all shadow">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Tambah Site PM</span>
+                </button>
+                <button onclick="openImportModal()" class="flex items-center space-x-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-all shadow">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
+                    <span>Import Bulk Excel</span>
+                </button>
+                <button onclick="exportToExcel()" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-700 transition-all">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Export Excel</span>
+                </button>
+				 <button onclick="resetToSampleData()" class="flex items-center space-x-1 bg-slate-800 hover:bg-rose-900 text-rose-300 hover:text-white text-xs font-semibold px-2.5 py-2 rounded-lg border border-slate-700 transition-all" title="Reset ke Dummy Data">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow p-4 sm:p-6 max-w-[1920px] mx-auto w-full space-y-6">
+
+        <!-- Selector Periode KPI -->
+        <div class="bg-slate-900 text-white p-3 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-brand-400"></i>
+                <span class="text-xs font-bold uppercase tracking-wider">Tampilan Ringkasan Summary KPI Periode:</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="kpiFilterAll" onclick="setKpiPeriodeFilter('ALL')" class="px-3 py-1 rounded-md text-xs font-bold transition-all bg-brand-600 text-white">Semua (PM1 + PM2)</button>
+                <button id="kpiFilterPM1" onclick="setKpiPeriodeFilter('PM1')" class="px-3 py-1 rounded-md text-xs font-bold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">Periode PM1</button>
+                <button id="kpiFilterPM2" onclick="setKpiPeriodeFilter('PM2')" class="px-3 py-1 rounded-md text-xs font-bold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700">Periode PM2</button>
+            </div>
+        </div>
+
+        <!-- Executive KPI Cards Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Total Site PM</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-total">0</h3>
+                    <span class="text-[11px] text-slate-400">Terdaftar dalam Plan</span>
+                </div>
+                <div class="bg-blue-50 p-3 rounded-lg text-blue-600">
+                    <i data-lucide="database" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Progress Done</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-done">0</h3>
+                    <span class="text-[11px] text-emerald-500 font-medium" id="kpi-done-pct">0% Selesai</span>
+                </div>
+                <div class="bg-emerald-50 p-3 rounded-lg text-emerald-600">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">In Progress / Visit</p>
+                    <h3 class="text-2xl font-bold text-amber-600 mt-1" id="kpi-ongoing">0</h3>
+                    <span class="text-[11px] text-amber-500 font-medium">Sedang Berjalan</span>
+                </div>
+                <div class="bg-amber-50 p-3 rounded-lg text-amber-600">
+                    <i data-lucide="clock" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Pending / Replan</p>
+                    <h3 class="text-2xl font-bold text-rose-600 mt-1" id="kpi-pending">0</h3>
+                    <span class="text-[11px] text-rose-500 font-medium">Membutuhkan Reschedule</span>
+                </div>
+                <div class="bg-rose-50 p-3 rounded-lg text-rose-600">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">Doc Control Approved</p>
+                    <h3 class="text-2xl font-bold text-indigo-600 mt-1" id="kpi-approved">0</h3>
+                    <span class="text-[11px] text-indigo-500 font-medium">Dokumen Lengkap</span>
+                </div>
+                <div class="bg-indigo-50 p-3 rounded-lg text-indigo-600">
+                    <i data-lucide="file-check" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters Bar -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Cari Site ID / Nama / Teknisi..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                    </div>
+
+                    <select id="filterPeriodePM" onchange="applyFilters()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-semibold text-slate-700">
+                        <option value="">Semua Periode (PM1 & PM2)</option>
+                        <option value="PM1">Periode PM1</option>
+                        <option value="PM2">Periode PM2</option>
+                    </select>
+
+                    <select id="filterCluster" onchange="applyFilters()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-semibold text-slate-700">
+                        <option value="">Semua Cluster</option>
+                        <option value="SERUI">SERUI</option>
+                        <option value="WAROPEN">WAROPEN</option>
+                        <option value="NUMFOR">NUMFOR</option>
+                        <option value="BIAK KOTA">BIAK KOTA</option>
+                        <option value="NABIRE">NABIRE</option>
+                    </select>
+
+                    <select id="filterProgress" onchange="applyFilters()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                        <option value="">Semua Status Progress</option>
+                        <option value="DONE">DONE</option>
+                        <option value="IN PROGRESS">IN PROGRESS</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="REPLAN">REPLAN</option>
+                    </select>
+
+                    <select id="filterDoc" onchange="applyFilters()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                        <option value="">Semua Status Dokumen</option>
+                        <option value="APPROVED">APPROVED</option>
+                        <option value="SUBMITTED">SUBMITTED</option>
+                        <option value="REJECTED">REJECTED</option>
+                        <option value="NOT YET">NOT YET</option>
+                    </select>
+
+                    <button onclick="resetFilters()" class="text-xs text-slate-500 hover:text-slate-800 flex items-center space-x-1 px-2 py-1">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reset Filter</span>
+                    </button>
+                </div>
+
+                <div class="text-xs text-slate-500">
+                    Menampilkan <span id="recordCount" class="font-bold text-slate-800">0</span> dari <span id="totalRecordCount">0</span> data
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Data Table Container (33 Kolom Lengkap) -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="overflow-x-auto max-h-[600px] relative">
+                <table class="w-full text-xs text-left border-collapse min-w-[3400px]" id="pmTable">
+                    <thead class="bg-slate-800 text-slate-200 sticky top-0 z-30 uppercase font-semibold text-[11px] tracking-wider whitespace-nowrap">
+                        <tr>
+                            <th scope="col" class="px-3 py-3.5 min-w-[48px] max-w-[48px] text-center sticky-header-col-1 bg-slate-800">No</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[100px] max-w-[100px] sticky-header-col-2 bg-slate-800 border-r border-slate-700">Site ID</th>
+                            <th scope="col" class="px-4 py-3.5 min-w-[180px] max-w-[180px] sticky-header-col-3 bg-slate-800 border-r border-slate-700">Site Name</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[110px] border-r border-slate-700">Periode PM</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] border-r border-slate-700">Cluster</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[140px] border-r border-slate-700">Jenis Batterai</th>
+                            
+                            <!-- Sub-System Status Columns -->
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">TOWER</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">POWER</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">BTS</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">TRANSMISI</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">CCTV</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[150px] text-center bg-slate-900 border-r border-slate-700">HSE</th>
+                            
+                            <!-- Schedule Planning Group -->
+                            <th scope="col" class="px-3 py-3.5 min-w-[120px]">Date Plan Awal</th>
+                            <th scope="col" class="px-2 py-3.5 min-w-[90px] text-center">W_D</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[120px]">Status Plan</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[120px]">Date Replan</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[120px]">Plan Actual</th>
+                            <th scope="col" class="px-3 py-3.5 min-w-[130px]">Status Plan (Act)</th>
+                            <th scope="col" class="px-2 py-3.5 min-w-[70px] text-center">Week</th>
+
+                            <!-- Execution Visit & Personnel Group -->
+                            <th scope="col" class="px-3 py-3 min-w-[120px]">Tgl Visit</th>
+                            <th scope="col" class="px-2 py-3 min-w-[90px] text-center">W_D</th>
+                            <th scope="col" class="px-3 py-3 min-w-[150px]">Teknisi</th>
+                            <th scope="col" class="px-3 py-3 min-w-[120px]">HP</th>
+                            <th scope="col" class="px-3 py-3 min-w-[140px]">Status Proggres</th>
+                            <th scope="col" class="px-4 py-3 min-w-[200px]">Noted</th>
+                            <th scope="col" class="px-3 py-3 min-w-[150px]">Document Control</th>
+
+                            <!-- Sub-System Actual Check Checklist Group -->
+                            <th scope="col" class="px-3 py-3 min-w-[110px] text-center bg-slate-900 border-l border-slate-700">TOWER (Chk)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[110px] text-center bg-slate-900">POWER (Chk)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[110px] text-center bg-slate-900">BTS (Chk)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[120px] text-center bg-slate-900">TRANSMISI (Chk)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[110px] text-center bg-slate-900">CCTV (Chk)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[110px] text-center bg-slate-900 border-r border-slate-700">HSE (Chk)</th>
+
+                            <!-- Audit & Verification Group -->
+                            <th scope="col" class="px-3 py-3 min-w-[140px] text-center">Link Crosscheck</th>
+                            <th scope="col" class="px-4 py-3 min-w-[200px] border-r border-slate-700">Noted (Final)</th>
+                            <th scope="col" class="px-3 py-3 min-w-[100px] text-center sticky right-0 bg-slate-800 z-30">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pmTableBody" class="divide-y divide-slate-200">
+                        <!-- Baris Data Injeksi JS -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- FOOTER BAWAH TABEL -->
+            <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600 font-medium">
+                <div id="paginationInfo" class="flex items-center space-x-1">
+                    <span>Menampilkan</span>
+                    <strong id="footerFilteredCount" class="text-slate-900 font-bold">0</strong>
+                    <span>dari</span>
+                    <strong id="footerTotalCount" class="text-slate-900 font-bold">0</strong>
+                    <span>Site</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL EDIT DATA SITE (SUDAH DISESUAIKAN UNTUK AUTO MATCH ALL DROPDOWNS) -->
+    <div id="recordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden" style="display: none;">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto m-4 border border-slate-200">
+            <!-- Modal Header -->
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+                <h3 class="font-bold text-base flex items-center space-x-2">
+                    <i data-lucide="edit-3" class="w-5 h-5 text-blue-400"></i>
+                    <span id="modalTitle">Edit Data Site</span>
+                </h3>
+                <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Form Body -->
+            <form id="pmForm" onsubmit="saveRecord(event)" class="p-6 space-y-6">
+                <input type="hidden" id="editIndex" value="-1">
+                
+                <!-- SECTION 1: DATA INFORMASI SITE & BATERAI -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4"></i> DATA INFORMASI SITE & BATERAI
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Periode PM *</label>
+                            <select id="formPeriodePM" required class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold bg-amber-50">
+                                <option value="PM1">PM1</option>
+                                <option value="PM2">PM2</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Site ID *</label>
+                            <input type="text" id="formSiteId" required class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold text-blue-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Site Name *</label>
+                            <input type="text" id="formSiteName" required class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Cluster *</label>
+                            <select id="formCluster" required class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                <option value="SERUI">SERUI</option>
+                                <option value="WAROPEN">WAROPEN</option>
+                                <option value="NUMFOR">NUMFOR</option>
+                                <option value="BIAK KOTA">BIAK KOTA</option>
+                                <option value="NABIRE">NABIRE</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: KONDISI SUB-SISTEM AWAL -->
+                <div class="border-t border-slate-200 pt-4">
+                    <h4 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-4 h-4"></i> KONDISI SUB-SISTEM AWAL
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Jenis Baterai</label>
+                            <input type="text" id="formJenisBaterai" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" placeholder="Green Rhino / Lithium">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tower</label>
+                            <select id="formTower" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Power</label>
+                            <select id="formPower" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">BTS</label>
+                            <select id="formBts" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Transmisi</label>
+                            <select id="formTransmisi" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">CCTV</label>
+                            <select id="formCctv" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">HSE</label>
+                            <select id="formHse" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="Approve TA">Approve TA</option>
+                                <option value="Approve KMT">Approve KMT</option>
+                                <option value="Rejected TA">Rejected TA</option>
+                                <option value="Rejected KMT">Rejected KMT</option>
+                                <option value="UnComplete">UnComplete</option>
+                                <option value="Uncomplete">Uncomplete</option>
+                                <option value="NY">NY</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 3: SCHEDULE & PLANNING -->
+                <div class="border-t border-slate-200 pt-4">
+                    <h4 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4"></i> SCHEDULE & PLANNING
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Date Plan Awal</label>
+                            <input type="date" id="formDatePlanAwal" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Status Plan</label>
+                            <select id="formStatusPlan" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-bold">
+                                <option value="SCHEDULED">SCHEDULED</option>
+                                <option value="REPLAN">REPLAN</option>
+                                <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Date Replan</label>
+                            <input type="date" id="formDateReplan" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Plan Actual</label>
+                            <input type="date" id="formPlanActual" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 4: EKSEKUSI KUNJUNGAN & TEKNISI -->
+                <div class="border-t border-slate-200 pt-4">
+                    <h4 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="user-check" class="w-4 h-4"></i> EKSEKUSI KUNJUNGAN & TEKNISI
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tgl Visit</label>
+                            <input type="date" id="formTglVisit" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nama Teknisi</label>
+                            <input type="text" id="formTeknisi" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">No HP Teknisi</label>
+                            <input type="text" id="formHp" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" placeholder="08123456789">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Status Progress</label>
+                            <select id="formStatusProgress" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-bold">
+                                <option value="DONE">DONE</option>
+                                <option value="IN PROGRESS">IN PROGRESS</option>
+                                <option value="PENDING">PENDING</option>
+                                <option value="REPLAN">REPLAN</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 5: CHECKLIST VERIFICATION & AUDIT -->
+                <div class="border-t border-slate-200 pt-4">
+                    <h4 class="text-xs font-bold uppercase text-blue-600 tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="check-square" class="w-4 h-4"></i> CHECKLIST VERIFICATION & AUDIT
+                    </h4>
+                    <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tower Chk</label>
+                            <select id="formChkTower" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Power Chk</label>
+                            <select id="formChkPower" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">BTS Chk</label>
+                            <select id="formChkBts" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Transmisi Chk</label>
+                            <select id="formChkTransmisi" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">CCTV Chk</label>
+                            <select id="formChkCctv" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">HSE Chk</label>
+                            <select id="formChkHse" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="PASS">PASS</option>
+                                <option value="FAIL">FAIL</option>
+                                <option value="N/A">N/A</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Document Control Status</label>
+                            <select id="formDocControl" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="APPROVED">APPROVED</option>
+                                <option value="SUBMITTED">SUBMITTED</option>
+                                <option value="REJECTED">REJECTED</option>
+                                <option value="NOT YET">NOT YET</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Link Crosscheck (Drive URL)</label>
+                            <input type="url" id="formLinkCrosscheck" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" placeholder="https://drive.google.com/...">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Catatan Maintenance / Noted Final</label>
+                            <textarea id="formNotedFinal" rows="3" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" placeholder="Masukkan catatan temuan..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Form Actions -->
+                <div class="flex items-center justify-end space-x-3 pt-4 border-t border-slate-200">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow">Simpan Data Site</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL BULK UPLOAD EXCEL -->
+    <div id="importModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden" style="display: none;">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-xl p-6 m-4 border border-slate-200">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-200 mb-4">
+                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                    <i data-lucide="file-up" class="w-5 h-5 text-emerald-600"></i>
+                    <span>Bulk Upload & Update Site PM (Excel)</span>
+                </h3>
+                <button type="button" onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs text-slate-600">
+                <div class="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded-lg flex items-start space-x-2">
+                    <i data-lucide="info" class="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0"></i>
+                    <div>
+                        <strong class="font-semibold">Logika Upsert (Update if Exists, Insert if New):</strong>
+                        <p class="mt-0.5">Jika <span class="font-bold">Site ID</span> & <span class="font-bold">Periode PM</span> di file Excel sudah ada di database, data site tersebut akan di-update. Jika belum ada, akan dibuat baris baru.</p>
+                    </div>
+                </div>
+
+                <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center bg-slate-50 hover:bg-white transition-colors">
+                    <i data-lucide="file-spreadsheet" class="w-10 h-10 text-emerald-500 mx-auto mb-2"></i>
+                    <p class="font-medium text-slate-700">Pilih file Excel data maintenance (.xlsx / .xls)</p>
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="mt-3 block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <button type="button" onclick="downloadTemplateExcel()" class="inline-flex items-center space-x-1.5 text-emerald-700 hover:text-emerald-800 font-semibold text-xs bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 rounded-lg transition-colors">
+                        <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                        <span>Download Format Template Excel (.xlsx)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end space-x-3 mt-6 pt-4 border-t border-slate-200">
+                <button type="button" onclick="closeImportModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg">Batal</button>
+                <button type="button" onclick="processExcelUpload()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg shadow">Proses Upload Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast Container -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 text-xs transform transition-all duration-300 translate-y-20 opacity-0 z-50">
+        <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+        <span id="toastMessage">Notifikasi</span>
+    </div>
+
+    <!-- MAIN SCRIPT UTUH LENGKAP -->
+    <script>
+    window.API_BASE_URL = window.location.protocol.startsWith('http')
+        ? window.location.origin + '/pm/api'
+        : 'http://localhost:3000/pm/api';
+
+    let activeKpiPeriode = "ALL";
+    window.maintenanceData = [];
+    window.filteredData = [];
+
+    // Fetch data site dari server PC lokal
+    async function fetchServerData() {
+        try {
+            const res = await fetch(`${window.API_BASE_URL}/sites`);
+            if (res.ok) {
+                const data = await res.json();
+                window.maintenanceData = Array.isArray(data) ? data : (data.data || []);
+                window.filteredData = [...window.maintenanceData];
+                
+                applyFilters();
+                updateKPIs();
+                
+                const syncBadge = document.getElementById("cloudSyncStatus");
+                if (syncBadge) {
+                    syncBadge.innerHTML = `<span class="inline-flex items-center text-emerald-400 text-xs font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>Connected</span>`;
+                }
+            }
+        } catch (err) {
+            console.warn("Gagal terhubung ke Server PC Lokal:", err);
+        }
+    }
+
+    // Simpan single site record ke server PC
+    window.saveRecordToCloud = async (record) => {
+        try {
+            const response = await fetch(`${window.API_BASE_URL}/sites`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(record)
+            });
+
+            if (response.ok) {
+                await fetchServerData();
+                showToast("Data Site PM berhasil disimpan ke Server!", "success");
+            } else {
+                alert("Gagal menyimpan data ke Server PC!");
+            }
+        } catch (err) {
+            console.error("Gagal simpan ke PC Server:", err);
+            alert("Terjadi kesalahan koneksi saat menyimpan data.");
+        }
+    };
+
+    // Bulk Upload array site ke server PC
+    window.bulkSaveToCloud = async (recordsArray) => {
+        try {
+            const response = await fetch(`${window.API_BASE_URL}/sites/bulk`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(recordsArray)
+            });
+
+            if (response.ok) {
+                await fetchServerData();
+                showToast("Bulk upload berhasil disinkronkan ke Server!", "success");
+            } else {
+                alert("Gagal bulk upload ke Server PC!");
+            }
+        } catch (err) {
+            console.error("Gagal bulk upload ke PC Server:", err);
+        }
+    };
+
+    // Hapus site record dari server PC
+    window.deleteRecordFromCloud = async (siteId, periodePM) => {
+        if (!confirm(`Yakin ingin menghapus site ${siteId} (${periodePM})?`)) return;
+        try {
+            const response = await fetch(`${window.API_BASE_URL}/sites/${siteId}/${periodePM}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                await fetchServerData();
+                showToast(`Site ${siteId} berhasil dihapus!`, "success");
+            } else {
+                alert("Gagal menghapus data dari Server PC!");
+            }
+        } catch (err) {
+            console.error("Gagal hapus dari PC Server:", err);
+        }
+    };
+
+    // LOGIKA PEWARNAAN OK STATUS (TOWER, POWER, BTS, TRANSMISI, CCTV, HSE)
+    function renderOkStatus(val) {
+        if (!val || val === '-' || val === 'N/A') return '<span class="text-slate-400 font-normal">-</span>';
+        
+        const valUpper = String(val).toUpperCase();
+        let colorClass = "bg-slate-100 text-slate-700 border-slate-300";
+
+        if (valUpper.includes("APPROVE TA") || valUpper.includes("APPROVE KMT")) {
+            colorClass = "bg-emerald-100 text-emerald-800 border-emerald-300";
+        } else if (valUpper.includes("REJECTED TA") || valUpper.includes("REJECTED KMT")) {
+            colorClass = "bg-rose-100 text-rose-800 border-rose-300";
+        } else if (valUpper.includes("UNCOMPLETE") || valUpper.includes("NY")) {
+            colorClass = "bg-slate-100 text-slate-700 border-slate-300";
+        }
+
+        return `<span class="px-2 py-0.5 rounded text-[10px] font-bold border ${colorClass}">${val}</span>`;
+    }
+
+    // PEWARNAAN BADGE STATUS PLAN
+    function renderStatusPlanBadge(val) {
+        if (!val || val === '-') return '<span class="text-slate-400 font-normal">-</span>';
+
+        const valUpper = String(val).toUpperCase();
+        let colorClass = "bg-slate-100 text-slate-700 border-slate-300";
+
+        if (valUpper.includes("SCHEDULED")) {
+            colorClass = "bg-emerald-100 text-emerald-800 border-emerald-300";
+        } else if (valUpper.includes("REPLAN") || valUpper.includes("CANCELLED")) {
+            colorClass = "bg-rose-100 text-rose-800 border-rose-300";
+        }
+
+        return `<span class="px-2 py-0.5 rounded text-[10px] font-bold border ${colorClass}">${val}</span>`;
+    }
+
+    function renderPassFailBadge(val) {
+        if (!val || val === 'N/A' || val === '-') return '<span class="text-slate-400 font-normal">-</span>';
+        if (val === 'PASS') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">PASS</span>';
+        return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300">FAIL</span>';
+    }
+
+    function computeStatusPlanAct(datePlanAwal, dateReplan, planActual, tglVisit) {
+        const actualDateStr = (planActual && planActual !== '-') ? planActual : null;
+        const targetDateStr = (dateReplan && dateReplan !== '-') ? dateReplan : ((datePlanAwal && datePlanAwal !== '-') ? datePlanAwal : null);
+
+        if (!actualDateStr) {
+            if (dateReplan && dateReplan !== '-') return "Rescheduled";
+            return "Pending";
+        }
+        if (!targetDateStr) return "On Schedule";
+
+        const actual = new Date(actualDateStr);
+        const target = new Date(targetDateStr);
+        if (isNaN(actual.getTime()) || isNaN(target.getTime())) return "On Schedule";
+
+        actual.setHours(0,0,0,0);
+        target.setHours(0,0,0,0);
+
+        const diffTime = actual.getTime() - target.getTime();
+        if (diffTime === 0) return "On Schedule";
+        if (diffTime < 0) return "Advance";
+        return "Delay";
+    }
+
+    // BADGE STATUS PLAN ACT BERWARNA
+    function renderStatusPlanActBadge(val) {
+        if (!val || val === '-') return '<span class="text-slate-400 font-normal">-</span>';
+        
+        const statusUpper = String(val).toUpperCase();
+        let colorClass = "bg-slate-100 text-slate-700 border-slate-300";
+
+        if (statusUpper.includes("ADVANCE")) {
+            colorClass = "bg-blue-100 text-blue-800 border-blue-300";
+        } else if (statusUpper.includes("DELAY")) {
+            colorClass = "bg-rose-100 text-rose-800 border-rose-300";
+        } else if (statusUpper.includes("RESCHEDULED")) {
+            colorClass = "bg-amber-100 text-amber-800 border-amber-300";
+        } else if (statusUpper.includes("ON SCHEDULE")) {
+            colorClass = "bg-emerald-100 text-emerald-800 border-emerald-300";
+        }
+
+        return `<span class="px-2 py-0.5 rounded text-[10px] font-bold border ${colorClass}">${val}</span>`;
+    }
+
+    function setKpiPeriodeFilter(periode) {
+        activeKpiPeriode = periode;
+        const btnAll = document.getElementById("kpiFilterAll");
+        const btnPM1 = document.getElementById("kpiFilterPM1");
+        const btnPM2 = document.getElementById("kpiFilterPM2");
+
+        const activeClass = "px-3 py-1 rounded-md text-xs font-bold transition-all bg-brand-600 text-white";
+        const inactiveClass = "px-3 py-1 rounded-md text-xs font-bold transition-all bg-slate-800 text-slate-300 hover:bg-slate-700";
+
+        if(btnAll) btnAll.className = (periode === 'ALL') ? activeClass : inactiveClass;
+        if(btnPM1) btnPM1.className = (periode === 'PM1') ? activeClass : inactiveClass;
+        if(btnPM2) btnPM2.className = (periode === 'PM2') ? activeClass : inactiveClass;
+
+        updateKPIs();
+    }
+
+    function updateKPIs() {
+        let rawData = window.maintenanceData || [];
+        if (activeKpiPeriode !== "ALL") {
+            rawData = rawData.filter(s => (s.periode_pm || s.periodePM || 'PM1') === activeKpiPeriode);
+        }
+
+        const total = rawData.length;
+        const done = rawData.filter(d => (d.status_proggres || d.status_progress || d.statusProgress || d.status_plan || '') === "DONE").length;
+        const ongoing = rawData.filter(d => (d.status_proggres || d.status_progress || d.statusProgress || d.status_plan || '') === "IN PROGRESS").length;
+        const pending = rawData.filter(d => ["PENDING", "REPLAN"].includes(d.status_proggres || d.status_progress || d.statusProgress || d.status_plan || '')).length;
+        const approved = rawData.filter(d => (d.document_control || d.docControl || '') === "APPROVED").length;
+
+        if (document.getElementById('kpi-total')) document.getElementById('kpi-total').innerText = total;
+        if (document.getElementById('kpi-done')) document.getElementById('kpi-done').innerText = done;
+        if (document.getElementById('kpi-ongoing')) document.getElementById('kpi-ongoing').innerText = ongoing;
+        if (document.getElementById('kpi-pending')) document.getElementById('kpi-pending').innerText = pending;
+        if (document.getElementById('kpi-approved')) document.getElementById('kpi-approved').innerText = approved;
+
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        if (document.getElementById('kpi-done-pct')) document.getElementById('kpi-done-pct').innerText = `${pct}% Selesai`;
+    }
+
+    function applyFilters() {
+        const rawData = window.maintenanceData || [];
+        const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+        const selectedPeriode = document.getElementById('filterPeriodePM')?.value || '';
+        const selectedCluster = document.getElementById('filterCluster')?.value || '';
+        const selectedProgress = document.getElementById('filterProgress')?.value || '';
+        const selectedDoc = document.getElementById('filterDoc')?.value || '';
+
+        window.filteredData = rawData.filter(item => {
+            const siteId = (item.site_id || item.siteId || '').toLowerCase();
+            const siteName = (item.site_name || item.siteName || '').toLowerCase();
+            const teknisi = (item.teknisi || '').toLowerCase();
+
+            const matchesQuery = !query || siteId.includes(query) || siteName.includes(query) || teknisi.includes(query);
+            const matchesPeriode = !selectedPeriode || (item.periode_pm || item.periodePM || '') === selectedPeriode;
+            const matchesCluster = !selectedCluster || (item.cluster || '').toUpperCase() === selectedCluster.toUpperCase();
+            const matchesProgress = !selectedProgress || (item.status_proggres || item.status_progress || item.statusProgress || item.status_plan || '') === selectedProgress;
+            const matchesDoc = !selectedDoc || (item.document_control || item.docControl || '') === selectedDoc;
+
+            return matchesQuery && matchesPeriode && matchesCluster && matchesProgress && matchesDoc;
+        });
+
+        renderTable();
+    }
+
+    function resetFilters() {
+        if(document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
+        if(document.getElementById('filterPeriodePM')) document.getElementById('filterPeriodePM').value = '';
+        if(document.getElementById('filterCluster')) document.getElementById('filterCluster').value = '';
+        if(document.getElementById('filterProgress')) document.getElementById('filterProgress').value = '';
+        if(document.getElementById('filterDoc')) document.getElementById('filterDoc').value = '';
+        applyFilters();
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById("pmTableBody");
+        if (!tbody) return;
+
+        const filteredLength = window.filteredData ? window.filteredData.length : 0;
+        const totalLength = window.maintenanceData ? window.maintenanceData.length : 0;
+
+        if (document.getElementById("recordCount")) document.getElementById("recordCount").innerText = filteredLength;
+        if (document.getElementById("totalRecordCount")) document.getElementById("totalRecordCount").innerText = totalLength;
+        if (document.getElementById("footerFilteredCount")) document.getElementById("footerFilteredCount").innerText = filteredLength;
+        if (document.getElementById("footerTotalCount")) document.getElementById("footerTotalCount").innerText = totalLength;
+
+        if (filteredLength === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="35" class="px-6 py-8 text-center text-slate-400 italic font-medium">
+                        Tidak ada data maintenance site yang ditemukan sesuai kriteria filter.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        tbody.innerHTML = window.filteredData.map((row, index) => {
+            const siteId = row.site_id || row.siteId || '-';
+            const siteName = row.site_name || row.siteName || '-';
+            const periodePM = row.periode_pm || row.periodePM || 'PM1';
+            const cluster = row.cluster || '-';
+            const jenisBaterai = row.type_battery || row.jenis_baterai || row.jenisBaterai || '-';
+            const statusPlanVal = row.status_plan || row.statusPlan || 'SCHEDULED';
+            const docControl = row.document_control || row.docControl || 'NOT YET';
+            const statusProgress = row.status_proggres || row.status_progress || row.statusProgress || 'REPLAN';
+            const noted = row.noted || '-';
+            const calcStatusPlanAct = computeStatusPlanAct(row.date_plan_awal || row.datePlanAwal, row.date_replan || row.dateReplan, row.plan_actual || row.planActual, row.tgl_visit || row.tglVisit);
+
+            return `
+                <tr class="hover:bg-slate-50 border-b border-slate-200 text-xs text-slate-700">
+                    <td class="px-3 py-2 text-center font-medium sticky-col-1 bg-white">${index + 1}</td>
+                    <td class="px-3 py-2 font-bold text-blue-600 whitespace-nowrap sticky-col-2 bg-white">${siteId}</td>
+                    <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap sticky-col-3 bg-white">${siteName}</td>
+                    <td class="px-3 py-2 text-center"><span class="px-2 py-0.5 bg-blue-50 text-blue-600 rounded text-[10px] font-semibold">${periodePM}</span></td>
+                    <td class="px-3 py-2 text-center font-medium">${cluster}</td>
+                    <td class="px-3 py-2 text-center">${jenisBaterai}</td>
+                    
+                    <!-- Sub-System Status Columns -->
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.tower)}</td>
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.power)}</td>
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.bts)}</td>
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.transmisi)}</td>
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.cctv)}</td>
+                    <td class="px-3 py-2 text-center">${renderOkStatus(row.hse)}</td>
+
+                    <td class="px-3 py-2 text-center whitespace-nowrap">${row.date_plan_awal || row.datePlanAwal || '-'}</td>
+                    <td class="px-2 py-2 text-center">${row.w_d || row.wdPlan || '-'}</td>
+                    
+                    <!-- BADGE STATUS PLAN BERWARNA -->
+                    <td class="px-3 py-2 text-center">${renderStatusPlanBadge(statusPlanVal)}</td>
+                    
+                    <td class="px-3 py-2 text-center whitespace-nowrap">${row.date_replan || row.dateReplan || '-'}</td>
+                    <td class="px-3 py-2 text-center whitespace-nowrap">${row.plan_actual || row.planActual || '-'}</td>
+                    
+                    <!-- BADGE STATUS PLAN ACT BERWARNA -->
+                    <td class="px-3 py-2 text-center">${renderStatusPlanActBadge(calcStatusPlanAct)}</td>
+                    
+                    <td class="px-2 py-2 text-center">${row.week || '-'}</td>
+
+                    <td class="px-3 py-2 text-center whitespace-nowrap">${row.tgl_visit || row.tglVisit || '-'}</td>
+                    <td class="px-2 py-2 text-center">${row.w_d_visit || row.wdVisit || '-'}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">${row.teknisi || '-'}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">${row.hp || row.no_hp || '-'}</td>
+                    <td class="px-3 py-2 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusProgress === 'DONE' ? 'bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-rose-100 text-rose-700 border-rose-300'}">
+                            ${statusProgress}
+                        </span>
+                    </td>
+                    <td class="px-4 py-2 max-w-[200px] truncate text-slate-500" title="${noted}">${noted}</td>
+                    <td class="px-3 py-2 text-center">
+                        <span class="px-2 py-0.5 rounded text-[10px] ${docControl === 'APPROVED' ? 'bg-blue-100 text-blue-700 font-bold' : 'bg-slate-100 text-slate-600'}">${docControl}</span>
+                    </td>
+
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.tower_chk || row.chkTower)}</td>
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.power_chk || row.chkPower)}</td>
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.bts_chk || row.chkBts)}</td>
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.transmisi_chk || row.chkTransmisi)}</td>
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.cctv_chk || row.chkCctv)}</td>
+                    <td class="px-3 py-2 text-center">${renderPassFailBadge(row.hse_chk || row.chkHse)}</td>
+
+                    <td class="px-3 py-2 text-center truncate max-w-[140px]">${(row.link_crosscheck || row.linkCrosscheck) ? `<a href="${row.link_crosscheck || row.linkCrosscheck}" target="_blank" class="text-blue-600 underline">Link</a>` : '-'}</td>
+                    <td class="px-4 py-2 max-w-[200px] truncate text-slate-500" title="${row.noted_final || row.notedFinal || noted}">${row.noted_final || row.notedFinal || noted}</td>
+
+                    <td class="px-3 py-2 text-center whitespace-nowrap sticky right-0 bg-white shadow-md">
+                        <div class="flex items-center justify-center space-x-1">
+                            <button type="button" class="btn-edit-pm p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors" title="Edit Site">
+                                <i data-lucide="pencil" class="w-4 h-4 pointer-events-none"></i>
+                            </button>
+                            <button type="button" onclick="window.deleteRecordFromCloud('${siteId}', '${periodePM}')" class="p-1.5 text-rose-600 hover:bg-rose-100 rounded transition-colors" title="Hapus Site">
+                                <i data-lucide="trash-2" class="w-4 h-4 pointer-events-none"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+    }
+
+    // HELPER PENCOCOKAN DROPDOWN OTOMATIS CERDAS (SMART MATCHING SELECT)
+    function setSelectValue(elementId, rawValue) {
+        const select = document.getElementById(elementId);
+        if (!select) return;
+
+        const valStr = (rawValue !== undefined && rawValue !== null) ? String(rawValue).trim() : '';
+        if (!valStr || valStr === '-' || valStr === 'N/A') {
+            select.selectedIndex = 0;
+            return;
+        }
+
+        const normalizedInput = valStr.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+        let matched = false;
+
+        // Iterasi pencocokan ke semua option yang ada
+        for (let i = 0; i < select.options.length; i++) {
+            const optVal = select.options[i].value;
+            const optText = select.options[i].text;
+            const normOptVal = optVal.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+            const normOptText = optText.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+
+            if (normOptVal === normalizedInput || normOptText === normalizedInput) {
+                select.selectedIndex = i;
+                matched = true;
+                break;
+            }
+        }
+
+        // Jika data dari database unik dan belum ada di option, buatkan option baru
+        if (!matched) {
+            const newOpt = document.createElement('option');
+            newOpt.value = valStr;
+            newOpt.text = valStr;
+            newOpt.selected = true;
+            select.appendChild(newOpt);
+        }
+    }
+
+    // POPULASI DATA UTUH PADA MODAL EDIT (MENGGUNAKAN SMART MATCHING)
+    function paksaBukaModalPM(siteId, periodePM) {
+        const rawData = window.maintenanceData || [];
+        const site = rawData.find(s => 
+            (s.site_id || s.siteId || '').toString().toLowerCase() === (siteId || '').toLowerCase() &&
+            (s.periode_pm || s.periodePM || 'PM1').toString().toLowerCase() === (periodePM || 'PM1').toLowerCase()
+        ) || {};
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = (val !== undefined && val !== null) ? val : '';
+        };
+
+        const modalTitle = document.getElementById('modalTitle');
+        if (modalTitle) modalTitle.innerText = siteId ? `Edit Data Site ${siteId} (${periodePM || 'PM1'})` : 'Tambah Data Maintenance Site Baru';
+
+        // 1. Data Informasi Site & Baterai
+        setVal('editIndex', site.id || siteId || '-1');
+        setSelectValue('formPeriodePM', site.periode_pm || site.periodePM || periodePM || 'PM1');
+        setVal('formSiteId', site.site_id || site.siteId || siteId || '');
+        setVal('formSiteName', site.site_name || site.siteName || '');
+        setSelectValue('formCluster', site.cluster || 'SERUI');
+
+        // 2. Kondisi Sub-Sistem Awal (Smart Matching 100% Cocok)
+        setVal('formJenisBaterai', site.type_battery || site.jenis_baterai || site.jenisBaterai || '');
+        setSelectValue('formTower', site.tower);
+        setSelectValue('formPower', site.power);
+        setSelectValue('formBts', site.bts);
+        setSelectValue('formTransmisi', site.transmisi);
+        setSelectValue('formCctv', site.cctv);
+        setSelectValue('formHse', site.hse);
+
+        // 3. Schedule & Planning
+        setVal('formDatePlanAwal', site.date_plan_awal || site.datePlanAwal || '');
+        setSelectValue('formStatusPlan', site.status_plan || site.statusPlan || 'REPLAN');
+        setVal('formDateReplan', site.date_replan || site.dateReplan || '');
+        setVal('formPlanActual', site.plan_actual || site.planActual || '');
+
+        // 4. Eksekusi Kunjungan & Teknisi
+        setVal('formTglVisit', site.tgl_visit || site.tglVisit || '');
+        setVal('formTeknisi', site.teknisi || '');
+        setVal('formHp', site.hp || site.no_hp || '');
+        setSelectValue('formStatusProgress', site.status_proggres || site.status_progress || site.statusProgress || 'REPLAN');
+
+        // 5. Checklist Verification & Audit
+        setSelectValue('formChkTower', site.tower_chk || site.chkTower || 'PASS');
+        setSelectValue('formChkPower', site.power_chk || site.chkPower || 'PASS');
+        setSelectValue('formChkBts', site.bts_chk || site.chkBts || 'PASS');
+        setSelectValue('formChkTransmisi', site.transmisi_chk || site.chkTransmisi || 'PASS');
+        setSelectValue('formChkCctv', site.cctv_chk || site.chkCctv || 'PASS');
+        setSelectValue('formChkHse', site.hse_chk || site.chkHse || 'PASS');
+        setSelectValue('formDocControl', site.document_control || site.docControl || 'NOT YET');
+        setVal('formLinkCrosscheck', site.link_crosscheck || site.linkCrosscheck || '');
+        setVal('formNotedFinal', site.noted_final || site.notedFinal || site.noted || '');
+
+        // Paksa Modal Tampil
+        const modal = document.getElementById('recordModal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.style.cssText = "display: flex !important; z-index: 99999 !important;";
+        }
+    }
+
+    // Event Listener Penangkap Klik Edit
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        const isEditAction = btn.innerHTML.includes('pencil') || 
+                             btn.classList.contains('btn-edit-pm') || 
+                             (btn.getAttribute('onclick') && btn.getAttribute('onclick').includes('openEditPmModal'));
+
+        if (isEditAction) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const tr = btn.closest('tr');
+            if (!tr) return;
+
+            const cells = tr.querySelectorAll('td');
+            const siteId = cells[1] ? cells[1].innerText.trim() : '';
+            const periodePM = cells[3] ? cells[3].innerText.trim() : 'PM1';
+
+            paksaBukaModalPM(siteId, periodePM);
+        }
+    });
+
+    // Simpan Record dari Modal ke Server PC
+    async function saveRecord(e) {
+        if (e && e.preventDefault) e.preventDefault();
+
+        const siteId = document.getElementById('formSiteId')?.value;
+        const periodePM = document.getElementById('formPeriodePM')?.value || 'PM1';
+
+        if (!siteId) {
+            alert("Site ID Wajib diisi!");
+            return;
+        }
+
+        const rawData = window.maintenanceData || [];
+        const oldData = rawData.find(s => 
+            (s.site_id || s.siteId || '').toString().toLowerCase() === siteId.toLowerCase() &&
+            (s.periode_pm || s.periodePM || 'PM1').toString().toLowerCase() === periodePM.toLowerCase()
+        ) || {};
+
+        const updatedRecord = {
+            ...oldData,
+            id: oldData.id || Date.now(),
+            site_id: siteId,
+            siteId: siteId,
+            periode_pm: periodePM,
+            periodePM: periodePM,
+            site_name: document.getElementById('formSiteName')?.value || '',
+            siteName: document.getElementById('formSiteName')?.value || '',
+            cluster: document.getElementById('formCluster')?.value || '',
+            type_battery: document.getElementById('formJenisBaterai')?.value || '',
+            jenisBaterai: document.getElementById('formJenisBaterai')?.value || '',
+            tower: document.getElementById('formTower')?.value || 'Approve TA',
+            power: document.getElementById('formPower')?.value || 'Approve TA',
+            bts: document.getElementById('formBts')?.value || 'Approve TA',
+            transmisi: document.getElementById('formTransmisi')?.value || 'Approve TA',
+            cctv: document.getElementById('formCctv')?.value || 'Approve TA',
+            hse: document.getElementById('formHse')?.value || 'Approve TA',
+            date_plan_awal: document.getElementById('formDatePlanAwal')?.value || '',
+            status_plan: document.getElementById('formStatusPlan')?.value || 'SCHEDULED',
+            date_replan: document.getElementById('formDateReplan')?.value || '',
+            plan_actual: document.getElementById('formPlanActual')?.value || '',
+            tgl_visit: document.getElementById('formTglVisit')?.value || '',
+            teknisi: document.getElementById('formTeknisi')?.value || '',
+            hp: document.getElementById('formHp')?.value || '',
+            status_proggres: document.getElementById('formStatusProgress')?.value || 'DONE',
+            tower_chk: document.getElementById('formChkTower')?.value || 'PASS',
+            power_chk: document.getElementById('formChkPower')?.value || 'PASS',
+            bts_chk: document.getElementById('formChkBts')?.value || 'PASS',
+            transmisi_chk: document.getElementById('formChkTransmisi')?.value || 'PASS',
+            cctv_chk: document.getElementById('formChkCctv')?.value || 'PASS',
+            hse_chk: document.getElementById('formChkHse')?.value || 'PASS',
+            document_control: document.getElementById('formDocControl')?.value || 'NOT YET',
+            link_crosscheck: document.getElementById('formLinkCrosscheck')?.value || '',
+            noted: document.getElementById('formNotedFinal')?.value || ''
+        };
+
+        if (window.saveRecordToCloud) {
+            await window.saveRecordToCloud(updatedRecord);
+        }
+        closeModal();
+    }
+
+    // Fungsi Tutup Modal
+    window.closeModal = function() {
+        const modal = document.getElementById('recordModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.cssText = "display: none !important;";
+        }
+    };
+
+    // Fungsi Template Excel Bulking
+    function downloadTemplateExcel() {
+        const headers = [
+            "Site ID", "Site Name", "Periode PM", "Cluster", "Jenis Baterai",
+            "TOWER", "POWER", "BTS", "TRANSMISI", "CCTV", "HSE",
+            "Date Plan Awal", "W_D Plan", "Status Plan", "Date Replan", "Plan Actual", "Status Plan Act", "Week",
+            "Tgl Visit", "W_D Visit", "Teknisi", "HP", "Status Progress", "Noted", "Document Control",
+            "TOWER (Chk)", "POWER (Chk)", "BTS (Chk)", "TRANSMISI (Chk)", "CCTV (Chk)", "HSE (Chk)",
+            "Link Crosscheck", "Noted (Final)"
+        ];
+
+        const sampleRow = [
+            "PAP0104", "WODA", "PM1", "SERUI", "Green Rhino",
+            "Approve TA", "Approve KMT", "Approve TA", "Rejected KMT", "UnComplete", "Approve KMT",
+            "2026-06-08", "M6", "SCHEDULED", "-", "2026-06-08", "On Schedule", "W1",
+            "2026-06-08", "M6", "Rian Hidayat", "081234567890", "DONE", "Maintenance rutin", "APPROVED",
+            "PASS", "PASS", "PASS", "PASS", "PASS", "PASS",
+            "https://drive.google.com/...", "Dokumen lengkap"
+        ];
+
+        const wsData = [headers, sampleRow];
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Template Bulk PM");
+        XLSX.writeFile(wb, "Template_Bulk_Upload_PM.xlsx");
+    }
+
+    function openImportModal() {
+        if(document.getElementById("excelFileInput")) document.getElementById("excelFileInput").value = "";
+        const modal = document.getElementById("importModal");
+        if(modal) {
+            modal.classList.remove("hidden");
+            modal.style.cssText = "display: flex !important; z-index: 99999 !important;";
+        }
+    }
+
+    function closeImportModal() {
+        const modal = document.getElementById("importModal");
+        if(modal) {
+            modal.classList.add("hidden");
+            modal.style.cssText = "display: none !important;";
+        }
+    }
+
+    function processExcelUpload() {
+        const fileInput = document.getElementById('excelFileInput');
+        if (!fileInput || !fileInput.files[0]) {
+            alert('Pilih file Excel terlebih dahulu!');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+                if (jsonData && jsonData.length > 0) {
+                    window.bulkSaveToCloud(jsonData);
+                    closeImportModal();
+                } else {
+                    alert('File Excel kosong atau format tidak sesuai!');
+                }
+            } catch (err) {
+                console.error("Gagal membaca Excel:", err);
+                alert("Terjadi kesalahan saat mengolah file Excel.");
+            }
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    // EXPORT TO EXCEL TEPAK 33 KOLOM SESUAI TABEL
+    function exportToExcel() {
+        const rawData = window.filteredData || window.maintenanceData || [];
+        if (rawData.length === 0) {
+            alert("Tidak ada data untuk di-export.");
+            return;
+        }
+
+        const headers = [
+            "No", "Site ID", "Site Name", "Periode PM", "Cluster", "Jenis Baterai",
+            "TOWER", "POWER", "BTS", "TRANSMISI", "CCTV", "HSE",
+            "Date Plan Awal", "W_D Plan", "Status Plan", "Date Replan", "Plan Actual", "Status Plan Act", "Week",
+            "Tgl Visit", "W_D Visit", "Teknisi", "HP", "Status Progress", "Noted", "Document Control",
+            "TOWER (Chk)", "POWER (Chk)", "BTS (Chk)", "TRANSMISI (Chk)", "CCTV (Chk)", "HSE (Chk)",
+            "Link Crosscheck", "Noted (Final)"
+        ];
+
+        const rows = rawData.map((item, index) => [
+            index + 1,
+            item.site_id || item.siteId || '',
+            item.site_name || item.siteName || '',
+            item.periode_pm || item.periodePM || 'PM1',
+            item.cluster || '',
+            item.type_battery || item.jenis_baterai || item.jenisBaterai || '',
+            item.tower || '',
+            item.power || '',
+            item.bts || '',
+            item.transmisi || '',
+            item.cctv || '',
+            item.hse || '',
+            item.date_plan_awal || item.datePlanAwal || '',
+            item.w_d || item.wdPlan || '',
+            item.status_plan || item.statusPlan || '',
+            item.date_replan || item.dateReplan || '',
+            item.plan_actual || item.planActual || '',
+            computeStatusPlanAct(item.date_plan_awal || item.datePlanAwal, item.date_replan || item.dateReplan, item.plan_actual || item.planActual, item.tgl_visit || item.tglVisit),
+            item.week || '',
+            item.tgl_visit || item.tglVisit || '',
+            item.w_d_visit || item.wdVisit || '',
+            item.teknisi || '',
+            item.hp || item.no_hp || '',
+            item.status_proggres || item.status_progress || item.statusProgress || '',
+            item.noted || '',
+            item.document_control || item.docControl || '',
+            item.tower_chk || item.chkTower || '',
+            item.power_chk || item.chkPower || '',
+            item.bts_chk || item.chkBts || '',
+            item.transmisi_chk || item.chkTransmisi || '',
+            item.cctv_chk || item.chkCctv || '',
+            item.hse_chk || item.chkHse || '',
+            item.link_crosscheck || item.linkCrosscheck || '',
+            item.noted_final || item.notedFinal || item.noted || ''
+        ]);
+
+        const wsData = [headers, ...rows];
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Data Maintenance PM");
+        XLSX.writeFile(wb, `PM_Export_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMessage');
+        if (toast && toastMsg) {
+            toastMsg.innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    }
+
+    setInterval(fetchServerData, 5000);
+    document.addEventListener("DOMContentLoaded", fetchServerData);
+    </script>
+</body>
+</html>

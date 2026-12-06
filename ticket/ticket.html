@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard PM TICKET - Node.js Server Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for Excel / CSV -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            800: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .sticky-col-left { position: sticky; left: 0; z-index: 10; }
+        .sticky-col-right { position: sticky; right: 0; z-index: 10; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen font-sans transition-colors duration-200">
+
+    <!-- Header Navigation -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo & Title -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-md">
+                        <i class="fa-solid fa-server text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">Dashboard PM TICKET</h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Node.js Server Database Edition</p>
+                    </div>
+                </div>
+
+                <!-- Right Actions -->
+                <div class="flex items-center space-x-3">
+                   <!-- <button onclick="fetchServerDatabase()" title="Sinkronkan dengan Database Server" class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition">
+                        <i class="fa-solid fa-rotate text-brand-600" id="syncIcon"></i>
+                        <span class="hidden sm:inline">Refresh Server</span>
+                    </button> -->
+
+                    <button onclick="openModal('uploadModal')" class="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span class="hidden md:inline">Bulk Upload</span>
+                    </button>
+
+                    <button onclick="openFormModal()" class="inline-flex items-center gap-2 px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden md:inline">Tambah Data</span>
+                    </button>
+
+                    <div class="relative inline-block text-left">
+                        <button onclick="toggleDropdown('exportDropdown')" class="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition">
+                            <i class="fa-solid fa-download"></i>
+                            <span class="hidden sm:inline">Export</span>
+                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                        </button>
+                        <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1 z-50">
+                            <a href="#" onclick="exportData('xlsx')" class="flex items-center px-4 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
+                                <i class="fa-solid fa-file-excel text-emerald-600 w-5"></i> Excel Format (.xlsx)
+                            </a>
+                            <a href="#" onclick="exportData('csv')" class="flex items-center px-4 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
+                                <i class="fa-solid fa-file-csv text-blue-600 w-5"></i> CSV Format (.csv)
+                            </a>
+                            <hr class="border-slate-200 dark:border-slate-700 my-1">
+                            <a href="#" onclick="downloadTemplate()" class="flex items-center px-4 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">
+                                <i class="fa-solid fa-circle-arrow-down text-brand-500 w-5"></i> Download Template
+                            </a>
+                        </div>
+                    </div>
+<!--
+                    <button onclick="resetServerDatabase()" title="Reset Database Server" class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-slate-700 rounded-lg transition">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button> -->
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Toast Notification Banner -->
+        <div id="toastNotification" class="hidden fixed bottom-5 right-5 z-50 flex items-center p-4 mb-4 text-slate-800 bg-white dark:bg-slate-800 dark:text-slate-200 rounded-xl shadow-2xl border-l-4 border-brand-500 space-x-3 transition-all duration-300">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
+            <div id="toastMessage" class="text-sm font-medium">Operasi berhasil dilakukan!</div>
+            <button onclick="hideToast()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Metric Summary Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-brand-50 dark:bg-slate-700 text-brand-600 dark:text-brand-400 rounded-xl">
+                    <i class="fa-solid fa-list-check text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Tiket</p>
+                    <h3 id="statTotal" class="text-xl font-bold text-slate-900 dark:text-white">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-amber-50 dark:bg-slate-700 text-amber-600 dark:text-amber-400 rounded-xl">
+                    <i class="fa-solid fa-folder-open text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Status Open</p>
+                    <h3 id="statOpen" class="text-xl font-bold text-amber-600 dark:text-amber-400">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-blue-50 dark:bg-slate-700 text-blue-600 dark:text-blue-400 rounded-xl">
+                    <i class="fa-solid fa-spinner text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">In Progress</p>
+                    <h3 id="statProgress" class="text-xl font-bold text-blue-600 dark:text-blue-400">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-emerald-50 dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 rounded-xl">
+                    <i class="fa-solid fa-circle-check text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Closed</p>
+                    <h3 id="statClosed" class="text-xl font-bold text-emerald-600 dark:text-emerald-400">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4 col-span-2 md:col-span-1">
+                <div class="p-3 bg-rose-50 dark:bg-slate-700 text-rose-600 dark:text-rose-400 rounded-xl">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Aging (>7 Hari)</p>
+                    <h3 id="statAging" class="text-xl font-bold text-rose-600 dark:text-rose-400">0</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters & Global Search Bar -->
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+            <div class="flex flex-col md:flex-row gap-3 items-center justify-between">
+                <div class="relative w-full md:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Tiket ID, Site Name, Teknisi..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none transition">
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full md:w-auto">
+                    <select id="filterStatusTiket" onchange="renderTable()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <option value="">Semua Status Tiket</option>
+                    </select>
+
+                    <select id="filterCluster" onchange="renderTable()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <option value="">Semua Cluster</option>
+                    </select>
+
+                    <select id="filterScope" onchange="renderTable()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <option value="">Semua Scope</option>
+                        <option value="TOWER">TOWER</option>
+                        <option value="POWER">POWER</option>
+                        <option value="BTS">BTS</option>
+                        <option value="TRANSMISI">TRANSMISI</option>
+                        <option value="CCTV">CCTV</option>
+                        <option value="HSE">HSE</option>
+                    </select>
+
+                    <!-- PERBAIKAN: Status Visit HANYA 2 OPSI (Done Visit & NY) -->
+                    <select id="filterStatusVisit" onchange="renderTable()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        <option value="">Semua Status Visit</option>
+                        <option value="Done Visit">Done Visit</option>
+                        <option value="NY">NY</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table Display (24 Columns) -->
+        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto max-h-[600px] relative">
+                <table class="w-full text-xs text-left text-slate-600 dark:text-slate-300 border-collapse min-w-[2500px]">
+                    <thead class="text-xs uppercase bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 sticky top-0 z-20 backdrop-blur">
+                        <tr class="divide-x divide-slate-200 dark:divide-slate-700">
+                            <th class="px-3 py-3 font-semibold text-center sticky-col-left bg-slate-100 dark:bg-slate-700 min-w-[50px]">NO</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Tiket ID</th>
+                            <th class="px-3 py-3 font-semibold min-w-[110px]">Site ID</th>
+                            <th class="px-3 py-3 font-semibold min-w-[160px]">Site Name</th>
+                            <th class="px-3 py-3 font-semibold min-w-[110px]">Cluster</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Scope</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Status Tiket</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Type Battery</th>
+                            <th class="px-3 py-3 font-semibold min-w-[110px]">Date Start</th>
+                            <th class="px-3 py-3 font-semibold min-w-[100px]">MOUNT</th>
+                            <th class="px-3 py-3 font-semibold min-w-[100px]">Week Open</th>
+                            <th class="px-3 py-3 font-semibold min-w-[100px]">Tiket Aging</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Actual Online</th>
+                            <th class="px-3 py-3 font-semibold min-w-[100px]">Week Close</th>
+                            <th class="px-3 py-3 font-semibold min-w-[150px]">Sumber Masalah</th>
+                            <th class="px-3 py-3 font-semibold min-w-[130px]">Teknisi</th>
+                            <th class="px-3 py-3 font-semibold min-w-[110px]">Hp</th>
+                            <th class="px-3 py-3 font-semibold min-w-[110px]">Tgl Visit</th>
+                            <th class="px-3 py-3 font-semibold min-w-[120px]">Status Visit</th>
+                            <th class="px-3 py-3 font-semibold min-w-[150px]">Action</th>
+                            <th class="px-3 py-3 font-semibold min-w-[150px]">Noted</th>
+                            <th class="px-3 py-3 font-semibold min-w-[130px]">Document Control</th>
+                            <th class="px-3 py-3 font-semibold min-w-[140px]">Link Dokumentasi</th>
+                            <th class="px-3 py-3 font-semibold min-w-[150px]">Keterangan</th>
+                            <th class="px-3 py-3 font-semibold text-center sticky-col-right bg-slate-100 dark:bg-slate-700 min-w-[110px]">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200 dark:divide-slate-700">
+                        <!-- Dynamic Rows loaded from Server -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-2">
+                <div>
+                    Menampilkan <span id="recordCount" class="font-bold text-slate-800 dark:text-slate-200">0</span> entri data
+                </div>
+                <div class="text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-network-wired text-emerald-500"></i> 
+                    <span>Connected to: <strong class="text-emerald-600 dark:text-emerald-400 font-semibold">Node.js Router API (/ticket/api/tickets)</strong></span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Form Data -->
+    <div id="recordModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 dark:border-slate-700 my-8 overflow-hidden transform transition-all">
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <h3 id="modalTitle" class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-brand-600"></i> Form Data PM Ticket
+                </h3>
+                <button onclick="closeModal('recordModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="recordForm" onsubmit="saveRecord(event)" class="p-6">
+                <input type="hidden" id="editIndex" value="-1">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-[65vh] overflow-y-auto pr-2">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tiket ID *</label>
+                        <input type="text" id="inputTiketID" required class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Site ID *</label>
+                        <input type="text" id="inputSiteID" required class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Site Name *</label>
+                        <input type="text" id="inputSiteName" required class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Cluster</label>
+                        <input type="text" id="inputCluster" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700" placeholder="NABIRE">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Scope</label>
+                        <select id="inputScope" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                            <option value="TOWER">TOWER</option>
+                            <option value="POWER">POWER</option>
+                            <option value="BTS">BTS</option>
+                            <option value="TRANSMISI">TRANSMISI</option>
+                            <option value="CCTV">CCTV</option>
+                            <option value="HSE">HSE</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Status Tiket</label>
+                        <select id="inputStatusTiket" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                            <option value="Open">Open</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Closed">Closed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Type Battery</label>
+                        <input type="text" id="inputTypeBattery" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Date Start</label>
+                        <input type="date" id="inputDateStart" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">MOUNT</label>
+                        <input type="text" id="inputMOUNT" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Week Open</label>
+                        <input type="text" id="inputWeekOpen" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tiket Aging (Hari)</label>
+                        <input type="number" id="inputTiketAging" min="0" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Actual Online</label>
+                        <input type="date" id="inputActualOnline" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Week Close</label>
+                        <input type="text" id="inputWeekClose" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Sumber Masalah</label>
+                        <input type="text" id="inputSumberMasalah" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Teknisi</label>
+                        <input type="text" id="inputTeknisi" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Hp</label>
+                        <input type="text" id="inputHp" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tgl Visit</label>
+                        <input type="date" id="inputTglVisit" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    
+                    <!-- PERBAIKAN: Status Visit HANYA 2 OPSI (Done Visit & NY) -->
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Status Visit</label>
+                        <select id="inputStatusVisit" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                            <option value="Done Visit">Done Visit</option>
+                            <option value="NY">NY</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Action</label>
+                        <input type="text" id="inputAction" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Noted</label>
+                        <input type="text" id="inputNoted" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+
+                    <!-- Dropdown Document Control (Done, Nok & Cancel) -->
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Document Control</label>
+                        <select id="inputDocumentControl" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                            <option value="Done">Done</option>
+                            <option value="Nok">Nok</option>
+                            <option value="Cancel">Cancel</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold mb-1">Link Dokumentasi (URL)</label>
+                        <input type="url" id="inputLinkDokumentasi" placeholder="https://..." class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Keterangan</label>
+                        <input type="text" id="inputKeterangan" class="w-full p-2 text-xs bg-slate-50 dark:bg-slate-900 border rounded-lg dark:border-slate-700">
+                    </div>
+                </div>
+
+                <div class="mt-6 border-t border-slate-200 dark:border-slate-700 pt-4 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('recordModal')" class="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 border rounded-lg">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-md">
+                        Simpan ke Server
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Detail View -->
+    <div id="detailModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-brand-600"></i> Detail PM Ticket
+                </h3>
+                <button onclick="closeModal('detailModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="detailContent" class="p-6 max-h-[70vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs"></div>
+            <div class="px-6 py-3 bg-slate-50 dark:bg-slate-700/50 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+                <button onclick="closeModal('detailModal')" class="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-200 rounded-lg">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Bulk Upload -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i> Bulk Upload Ke Server Node.js
+                </h3>
+                <button onclick="closeModal('uploadModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-6 text-center bg-slate-50 dark:bg-slate-900/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" onclick="document.getElementById('fileInput').click()">
+                    <i class="fa-solid fa-file-excel text-4xl text-emerald-500 mb-2"></i>
+                    <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Pilih berkas Excel (.xlsx) atau CSV (.csv)</p>
+                    <p class="text-xs text-slate-400 mt-1">Data akan otomatis dikirim dan disimpan ke <strong>Node.js Server Database</strong>.</p>
+                    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event)">
+                </div>
+
+                <div class="flex items-center justify-between text-xs bg-amber-50 dark:bg-slate-700/40 p-3 rounded-lg border border-amber-200 dark:border-slate-600">
+                    <div class="flex items-center space-x-2 text-amber-800 dark:text-amber-200">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span>Belum punya format Excel?</span>
+                    </div>
+                    <button onclick="downloadTemplate()" class="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+                        Download Template
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-6 py-3 bg-slate-50 dark:bg-slate-700/50 border-t border-slate-200 dark:border-slate-700 flex justify-end">
+                <button onclick="closeModal('uploadModal')" class="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-200 rounded-lg">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Frontend Logic -->
+    <script>
+        const COLUMN_KEYS = [
+            "NO", "Tiket ID", "Site ID", "Site Name", "Cluster", "Scope", 
+            "Status Tiket", "Type Battery", "Date Start", "MOUNT", "Week Open", 
+            "Tiket Aging", "Actual Online", "Week Close", "Sumber Masalah", "Teknisi", 
+            "Hp", "Tgl Visit", "Status Visit", "Action", "Noted", 
+            "Document Control", "Link Dokumentasi", "Keterangan"
+        ];
+
+        let siteDatabase = [];
+        const LOCAL_FALLBACK_KEY = 'pm_ticket_local_fallback_db';
+        let toastTimeout;
+
+        // Dynamic API Path Generator
+        function getApiUrl(endpointPath) {
+            const origin = window.location.origin;
+            const fullPath = `/ticket${endpointPath}`;
+            if (!origin || origin === 'null' || origin.startsWith('blob:')) {
+                return `http://localhost:3000${fullPath}`;
+            }
+            return fullPath;
+        }
+
+        // Modals & UI Helpers
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
+
+        function toggleDropdown(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        function showToast(message, type = "success") {
+            const toast = document.getElementById('toastNotification');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+            if (!toast || !msg || !icon) return;
+
+            msg.innerText = message;
+            if (type === "success") {
+                icon.className = "fa-solid fa-circle-check text-emerald-500 text-lg";
+            } else {
+                icon.className = "fa-solid fa-triangle-exclamation text-rose-500 text-lg";
+            }
+
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => { hideToast(); }, 4000);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById('toastNotification');
+            if (toast) toast.classList.add('hidden');
+        }
+
+        // Helper Normalisasi Data
+        function normalizeRecord(item) {
+            if (!item) return item;
+            
+            // Konversi Cluster TOWER -> NABIRE
+            if (item['Cluster'] && String(item['Cluster']).trim().toUpperCase() === 'TOWER') {
+                item['Cluster'] = 'NABIRE';
+            }
+            
+            // Konversi Status Visit menjadi hanya "Done Visit" atau "NY"
+            const visitRaw = String(item['Status Visit'] || '').trim().toUpperCase();
+            if (visitRaw.includes('DONE') || visitRaw.includes('VISITED')) {
+                item['Status Visit'] = 'Done Visit';
+            } else {
+                item['Status Visit'] = 'NY';
+            }
+            
+            return item;
+        }
+
+        // Fetch Data dari Database Server Node.js
+        async function fetchServerDatabase() {
+            const syncIcon = document.getElementById('syncIcon');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
+
+            try {
+                const response = await fetch(getApiUrl('/api/tickets'));
+                const result = await response.json();
+                if (result && result.success) {
+                    siteDatabase = (result.data || []).map(normalizeRecord);
+                    renderTable();
+                    populateSelectOptions('filterStatusTiket', 'Status Tiket');
+                    populateSelectOptions('filterCluster', 'Cluster');
+                    return;
+                }
+            } catch (err) {
+                console.warn("Server API offline, menggunakan Local Storage Fallback:", err);
+                loadFromLocalStorageFallback();
+            } finally {
+                if (syncIcon) syncIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function loadFromLocalStorageFallback() {
+            try {
+                const localData = localStorage.getItem(LOCAL_FALLBACK_KEY);
+                if (localData) {
+                    siteDatabase = JSON.parse(localData).map(normalizeRecord);
+                } else {
+                    siteDatabase = [];
+                }
+            } catch (e) {
+                siteDatabase = [];
+            }
+            renderTable();
+            populateSelectOptions('filterStatusTiket', 'Status Tiket');
+            populateSelectOptions('filterCluster', 'Cluster');
+        }
+
+        // Render Tabel Data & Metrics
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const searchVal = (document.getElementById('searchInput').value || '').toLowerCase();
+            const filterStatus = document.getElementById('filterStatusTiket').value;
+            const filterCluster = document.getElementById('filterCluster').value;
+            const filterScope = document.getElementById('filterScope').value;
+            const filterVisit = document.getElementById('filterStatusVisit').value;
+
+            const filtered = siteDatabase.filter(item => {
+                const matchSearch = !searchVal || 
+                    String(item['Tiket ID'] || '').toLowerCase().includes(searchVal) ||
+                    String(item['Site ID'] || '').toLowerCase().includes(searchVal) ||
+                    String(item['Site Name'] || '').toLowerCase().includes(searchVal) ||
+                    String(item['Teknisi'] || '').toLowerCase().includes(searchVal);
+
+                const matchStatus = !filterStatus || String(item['Status Tiket']) === filterStatus;
+                const matchCluster = !filterCluster || String(item['Cluster']) === filterCluster;
+                const matchScope = !filterScope || String(item['Scope']) === filterScope;
+                const matchVisit = !filterVisit || String(item['Status Visit']) === filterVisit;
+
+                return matchSearch && matchStatus && matchCluster && matchScope && matchVisit;
+            });
+
+            updateMetrics(filtered);
+            document.getElementById('recordCount').innerText = filtered.length;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="25" class="py-8 text-center text-slate-400">
+                            <i class="fa-solid fa-folder-open text-3xl mb-2"></i>
+                            <p>Tidak ada data tiket ditemukan.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((item, idx) => {
+                const statusStr = String(item['Status Tiket'] || '').toUpperCase();
+                let statusBadge = 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
+                
+                if (statusStr.includes('OPEN')) {
+                    statusBadge = 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+                } else if (statusStr.includes('PROGRESS')) {
+                    statusBadge = 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
+                } else if (statusStr.includes('CLOSE')) {
+                    statusBadge = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+                }
+
+                const docLink = item['Link Dokumentasi'] ? 
+                    `<a href="${item['Link Dokumentasi']}" target="_blank" class="text-brand-600 hover:underline flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka</a>` : '-';
+
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition border-b border-slate-200 dark:border-slate-700">
+                        <td class="px-3 py-3 text-center sticky-col-left bg-white dark:bg-slate-800 font-semibold">${idx + 1}</td>
+                        <td class="px-3 py-3 font-bold text-brand-600 dark:text-brand-400">${item['Tiket ID'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Site ID'] || '-'}</td>
+                        <td class="px-3 py-3 font-medium">${item['Site Name'] || '-'}</td>
+                        <td class="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">${item['Cluster'] || '-'}</td>
+                        <td class="px-3 py-3"><span class="px-2 py-0.5 text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 rounded-md">${item['Scope'] || '-'}</span></td>
+                        <td class="px-3 py-3"><span class="px-2.5 py-1 text-[11px] font-semibold rounded-full ${statusBadge}">${item['Status Tiket'] || '-'}</span></td>
+                        <td class="px-3 py-3">${item['Type Battery'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Date Start'] || '-'}</td>
+                        <td class="px-3 py-3">${item['MOUNT'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Week Open'] || '-'}</td>
+                        <td class="px-3 py-3 font-bold ${parseInt(item['Tiket Aging'] || 0) > 7 ? 'text-rose-600 dark:text-rose-400' : ''}">${item['Tiket Aging'] ? item['Tiket Aging'] + ' Hari' : '-'}</td>
+                        <td class="px-3 py-3">${item['Actual Online'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Week Close'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Sumber Masalah'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Teknisi'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Hp'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Tgl Visit'] || '-'}</td>
+                        <td class="px-3 py-3 font-semibold">${item['Status Visit'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Action'] || '-'}</td>
+                        <td class="px-3 py-3">${item['Noted'] || '-'}</td>
+                        <td class="px-3 py-3 font-medium">${item['Document Control'] || '-'}</td>
+                        <td class="px-3 py-3">${docLink}</td>
+                        <td class="px-3 py-3">${item['Keterangan'] || '-'}</td>
+                        <td class="px-3 py-3 text-center sticky-col-right bg-white dark:bg-slate-800 space-x-1 shadow-md">
+                            <button onclick="viewDetail(${idx})" class="p-1.5 text-slate-500 hover:text-brand-600 rounded-md" title="Detail"><i class="fa-solid fa-eye"></i></button>
+                            <button onclick="editRecord('${item['Tiket ID']}')" class="p-1.5 text-slate-500 hover:text-blue-600 rounded-md" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="deleteRecord('${item['Tiket ID']}')" class="p-1.5 text-slate-500 hover:text-red-600 rounded-md" title="Hapus"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateMetrics(data) {
+            document.getElementById('statTotal').innerText = data.length;
+            document.getElementById('statOpen').innerText = data.filter(i => String(i['Status Tiket'] || '').toUpperCase().includes('OPEN')).length;
+            document.getElementById('statProgress').innerText = data.filter(i => String(i['Status Tiket'] || '').toUpperCase().includes('PROGRESS')).length;
+            document.getElementById('statClosed').innerText = data.filter(i => String(i['Status Tiket'] || '').toUpperCase().includes('CLOSE')).length;
+            document.getElementById('statAging').innerText = data.filter(i => parseInt(i['Tiket Aging'] || 0) > 7).length;
+        }
+
+        function populateSelectOptions(selectId, keyName) {
+            const select = document.getElementById(selectId);
+            if (!select) return;
+            const currentVal = select.value;
+            const values = [...new Set(siteDatabase.map(item => item[keyName]).filter(Boolean))];
+            
+            let html = `<option value="">Semua ${keyName}</option>`;
+            values.forEach(val => { html += `<option value="${val}">${val}</option>`; });
+            select.innerHTML = html;
+            select.value = currentVal;
+        }
+
+        // Action Handlers
+        function openFormModal() {
+            document.getElementById('recordForm').reset();
+            document.getElementById('editIndex').value = "-1";
+            document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-brand-600"></i> Form Data PM Ticket';
+            openModal('recordModal');
+        }
+
+        function editRecord(tiketId) {
+            const item = siteDatabase.find(i => String(i['Tiket ID']).toLowerCase() === String(tiketId).toLowerCase());
+            if (!item) return;
+
+            document.getElementById('editIndex').value = item['Tiket ID'];
+            document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-blue-600"></i> Edit Data PM Ticket';
+
+            document.getElementById('inputTiketID').value = item['Tiket ID'] || '';
+            document.getElementById('inputSiteID').value = item['Site ID'] || '';
+            document.getElementById('inputSiteName').value = item['Site Name'] || '';
+            
+            let clusterVal = item['Cluster'] || '';
+            if (clusterVal.toUpperCase() === 'TOWER') clusterVal = 'NABIRE';
+            document.getElementById('inputCluster').value = clusterVal;
+
+            document.getElementById('inputScope').value = item['Scope'] || 'POWER';
+            document.getElementById('inputStatusTiket').value = item['Status Tiket'] || 'Open';
+            document.getElementById('inputTypeBattery').value = item['Type Battery'] || '';
+            document.getElementById('inputDateStart').value = item['Date Start'] || '';
+            document.getElementById('inputMOUNT').value = item['MOUNT'] || '';
+            document.getElementById('inputWeekOpen').value = item['Week Open'] || '';
+            document.getElementById('inputTiketAging').value = item['Tiket Aging'] || '';
+            document.getElementById('inputActualOnline').value = item['Actual Online'] || '';
+            document.getElementById('inputWeekClose').value = item['Week Close'] || '';
+            document.getElementById('inputSumberMasalah').value = item['Sumber Masalah'] || '';
+            document.getElementById('inputTeknisi').value = item['Teknisi'] || '';
+            document.getElementById('inputHp').value = item['Hp'] || '';
+            document.getElementById('inputTglVisit').value = item['Tgl Visit'] || '';
+            
+            // Set default / value Status Visit (Done Visit / NY)
+            const visitVal = String(item['Status Visit'] || '').toUpperCase();
+            document.getElementById('inputStatusVisit').value = (visitVal.includes('DONE') || visitVal.includes('VISITED')) ? 'Done Visit' : 'NY';
+            
+            document.getElementById('inputAction').value = item['Action'] || '';
+            document.getElementById('inputNoted').value = item['Noted'] || '';
+            document.getElementById('inputDocumentControl').value = item['Document Control'] || 'Done';
+            document.getElementById('inputLinkDokumentasi').value = item['Link Dokumentasi'] || '';
+            document.getElementById('inputKeterangan').value = item['Keterangan'] || '';
+
+            openModal('recordModal');
+        }
+
+        async function saveRecord(event) {
+            if (event) event.preventDefault();
+
+            let clusterVal = document.getElementById('inputCluster').value.trim();
+            if (clusterVal.toUpperCase() === 'TOWER') clusterVal = 'NABIRE';
+
+            const record = {
+                "Tiket ID": document.getElementById('inputTiketID').value.trim(),
+                "Site ID": document.getElementById('inputSiteID').value.trim(),
+                "Site Name": document.getElementById('inputSiteName').value.trim(),
+                "Cluster": clusterVal,
+                "Scope": document.getElementById('inputScope').value,
+                "Status Tiket": document.getElementById('inputStatusTiket').value,
+                "Type Battery": document.getElementById('inputTypeBattery').value.trim(),
+                "Date Start": document.getElementById('inputDateStart').value,
+                "MOUNT": document.getElementById('inputMOUNT').value.trim(),
+                "Week Open": document.getElementById('inputWeekOpen').value.trim(),
+                "Tiket Aging": document.getElementById('inputTiketAging').value,
+                "Actual Online": document.getElementById('inputActualOnline').value,
+                "Week Close": document.getElementById('inputWeekClose').value.trim(),
+                "Sumber Masalah": document.getElementById('inputSumberMasalah').value.trim(),
+                "Teknisi": document.getElementById('inputTeknisi').value.trim(),
+                "Hp": document.getElementById('inputHp').value.trim(),
+                "Tgl Visit": document.getElementById('inputTglVisit').value,
+                "Status Visit": document.getElementById('inputStatusVisit').value,
+                "Action": document.getElementById('inputAction').value.trim(),
+                "Noted": document.getElementById('inputNoted').value.trim(),
+                "Document Control": document.getElementById('inputDocumentControl').value,
+                "Link Dokumentasi": document.getElementById('inputLinkDokumentasi').value.trim(),
+                "Keterangan": document.getElementById('inputKeterangan').value.trim()
+            };
+
+            try {
+                const res = await fetch(getApiUrl('/api/tickets'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(record)
+                });
+                const result = await res.json();
+                if (result && result.success) {
+                    siteDatabase = (result.data || siteDatabase).map(normalizeRecord);
+                    renderTable();
+                    closeModal('recordModal');
+                    showToast(result.message || "Tersimpan di server PC!", "success");
+                    return;
+                }
+            } catch (err) {
+                const existingIdx = siteDatabase.findIndex(i => String(i['Tiket ID']).toLowerCase() === String(record['Tiket ID']).toLowerCase());
+                if (existingIdx !== -1) {
+                    siteDatabase[existingIdx] = record;
+                } else {
+                    record['NO'] = siteDatabase.length + 1;
+                    siteDatabase.push(record);
+                }
+                localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(siteDatabase));
+                renderTable();
+                closeModal('recordModal');
+                showToast("Data tersimpan di penyimpanan lokal (Server Offline)!", "success");
+            }
+        }
+
+        async function deleteRecord(tiketId) {
+            if (!confirm(`Hapus Tiket ID "${tiketId}" dari database server PC?`)) return;
+
+            try {
+                const res = await fetch(getApiUrl(`/api/tickets/${encodeURIComponent(tiketId)}`), { method: 'DELETE' });
+                const result = await res.json();
+                if (result && result.success) {
+                    siteDatabase = (result.data || siteDatabase).map(normalizeRecord);
+                    renderTable();
+                    showToast(result.message || "Tiket berhasil dihapus!", "success");
+                    return;
+                }
+            } catch (err) {
+                siteDatabase = siteDatabase.filter(i => String(i['Tiket ID']).toLowerCase() !== String(tiketId).toLowerCase());
+                localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(siteDatabase));
+                renderTable();
+                showToast(`Tiket ID "${tiketId}" dihapus secara lokal!`, "success");
+            }
+        }
+
+        async function resetServerDatabase() {
+            if (!confirm("Reset database server kembali ke data awal bawaan?")) return;
+
+            try {
+                const res = await fetch(getApiUrl('/api/tickets/reset'), { method: 'POST' });
+                const result = await res.json();
+                if (result && result.success) {
+                    siteDatabase = (result.data || []).map(normalizeRecord);
+                    renderTable();
+                    showToast(result.message || "Database server berhasil direset!", "success");
+                    return;
+                }
+            } catch (err) {
+                localStorage.removeItem(LOCAL_FALLBACK_KEY);
+                loadFromLocalStorageFallback();
+                showToast("Database lokal direset!", "success");
+            }
+        }
+
+        function viewDetail(idx) {
+            const item = siteDatabase[idx];
+            if (!item) return;
+
+            const content = document.getElementById('detailContent');
+            content.innerHTML = COLUMN_KEYS.map(k => `
+                <div class="p-2.5 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span class="text-slate-400 block font-semibold text-[10px] uppercase">${k}</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 break-words">${item[k] || '-'}</span>
+                </div>
+            `).join('');
+
+            openModal('detailModal');
+        }
+
+        // BULK UPLOAD HANDLER
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    if (rawRows.length === 0) {
+                        showToast("File Excel/CSV kosong!", "error");
+                        return;
+                    }
+
+                    const parsedRecords = rawRows.map((row, idx) => {
+                        const tiketId = row['Tiket ID'] || row['TIKET ID'] || row['tiket_id'] || row['TiketId'] || row['TIKET_ID'] || `PM-AUTO-${Date.now()}-${idx+1}`;
+                        
+                        let clusterVal = String(row['Cluster'] || row['CLUSTER'] || row['cluster'] || '').trim();
+                        if (clusterVal.toUpperCase() === 'TOWER') {
+                            clusterVal = 'NABIRE';
+                        }
+
+                        let statusVisitRaw = String(row['Status Visit'] || row['STATUS VISIT'] || row['status_visit'] || '').trim().toUpperCase();
+                        let statusVisitVal = (statusVisitRaw.includes('DONE') || statusVisitRaw.includes('VISITED')) ? 'Done Visit' : 'NY';
+
+                        return {
+                            "NO": idx + 1,
+                            "Tiket ID": String(tiketId).trim(),
+                            "Site ID": String(row['Site ID'] || row['SITE ID'] || row['site_id'] || '').trim(),
+                            "Site Name": String(row['Site Name'] || row['SITE NAME'] || row['site_name'] || '').trim(),
+                            "Cluster": clusterVal,
+                            "Scope": String(row['Scope'] || row['SCOPE'] || row['scope'] || 'POWER').trim().toUpperCase(),
+                            "Status Tiket": String(row['Status Tiket'] || row['STATUS TIKET'] || row['status_tiket'] || 'Open').trim(),
+                            "Type Battery": String(row['Type Battery'] || row['TYPE BATTERY'] || '').trim(),
+                            "Date Start": String(row['Date Start'] || row['DATE START'] || ''),
+                            "MOUNT": String(row['MOUNT'] || row['Mount'] || '').trim(),
+                            "Week Open": String(row['Week Open'] || row['WEEK OPEN'] || '').trim(),
+                            "Tiket Aging": parseInt(row['Tiket Aging'] || row['TIKET AGING'] || 0) || 0,
+                            "Actual Online": String(row['Actual Online'] || row['ACTUAL ONLINE'] || ''),
+                            "Week Close": String(row['Week Close'] || row['WEEK CLOSE'] || '').trim(),
+                            "Sumber Masalah": String(row['Sumber Masalah'] || row['SUMBER MASALAH'] || '').trim(),
+                            "Teknisi": String(row['Teknisi'] || row['TEKNISI'] || '').trim(),
+                            "Hp": String(row['Hp'] || row['HP'] || '').trim(),
+                            "Tgl Visit": String(row['Tgl Visit'] || row['TGL VISIT'] || ''),
+                            "Status Visit": statusVisitVal,
+                            "Action": String(row['Action'] || row['ACTION'] || '').trim(),
+                            "Noted": String(row['Noted'] || row['NOTED'] || '').trim(),
+                            "Document Control": String(row['Document Control'] || row['DOCUMENT CONTROL'] || 'Done').trim(),
+                            "Link Dokumentasi": String(row['Link Dokumentasi'] || row['LINK DOKUMENTASI'] || '').trim(),
+                            "Keterangan": String(row['Keterangan'] || row['KETERANGAN'] || '').trim()
+                        };
+                    });
+
+                    // Kirim ke backend Node.js Router
+                    const res = await fetch(getApiUrl('/api/tickets/bulk'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ records: parsedRecords })
+                    });
+
+                    const result = await res.json();
+                    if (result && result.success) {
+                        siteDatabase = (result.data || siteDatabase).map(normalizeRecord);
+                        renderTable();
+                        closeModal('uploadModal');
+                        showToast(result.message || "Bulk upload berhasil disimpan ke server!", "success");
+                    } else {
+                        showToast("Gagal menyimpan ke server: " + (result.message || "Format ditolak"), "error");
+                    }
+
+                } catch (err) {
+                    console.error("Bulk upload error:", err);
+                    showToast("Gagal mengunggah data ke server Node.js!", "error");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // Export Functions
+        function exportData(type) {
+            if (siteDatabase.length === 0) {
+                showToast("Tidak ada data untuk di-export!", "error");
+                return;
+            }
+
+            const exportArr = siteDatabase.map(row => {
+                const item = {};
+                COLUMN_KEYS.forEach(k => {
+                    item[k] = row[k] !== undefined && row[k] !== null ? row[k] : '';
+                });
+                return item;
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(exportArr, { header: COLUMN_KEYS });
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "PM Ticket Database");
+
+            const filename = `PM_Ticket_Database_${new Date().toISOString().slice(0,10)}.${type}`;
+            XLSX.writeFile(workbook, filename);
+            showToast(`Data berhasil diexport ke ${filename}!`, "success");
+        }
+
+        function downloadTemplate() {
+            const templateData = [{
+                "NO": 1,
+                "Tiket ID": "PM-2026-001",
+                "Site ID": "JKT-012",
+                "Site Name": "Monas Micro",
+                "Cluster": "NABIRE",
+                "Scope": "POWER",
+                "Status Tiket": "Open",
+                "Type Battery": "Lithium 100Ah",
+                "Date Start": "2026-10-25",
+                "MOUNT": "October",
+                "Week Open": "W4",
+                "Tiket Aging": 8,
+                "Actual Online": "",
+                "Week Close": "",
+                "Sumber Masalah": "Battery Degraded",
+                "Teknisi": "Budi Santoso",
+                "Hp": "081234567890",
+                "Tgl Visit": "2026-10-26",
+                "Status Visit": "Done Visit",
+                "Action": "Check & Replace Cell",
+                "Noted": "Menunggu unit cadangan",
+                "Document Control": "Done",
+                "Link Dokumentasi": "https://drive.google.com",
+                "Keterangan": "Prioritas Tinggi"
+            }];
+
+            const worksheet = XLSX.utils.json_to_sheet(templateData, { header: COLUMN_KEYS });
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "PM Ticket Database");
+            XLSX.writeFile(workbook, "PM Ticket Template.xlsx");
+            showToast("Template PM Ticket berhasil di-download!", "success");
+        }
+
+        // Init App on Load
+        window.addEventListener('DOMContentLoaded', fetchServerDatabase);
+    </script>
+</body>
+</html>

@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Kebersihan & Kondisi Rumput Site</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .table-header-dark { background-color: #0b132b; color: #ffffff; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <div class="max-w-[1650px] mx-auto px-4 sm:px-6 py-6">
+    <!-- Header & Action Buttons -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Monitoring Kebersihan & Kondisi Rumput Site</h1>
+        <p class="text-sm text-slate-500">Pelacakan kebersihan area tower, tanggal pembersihan (backdate), rumput, bulking, export & Before/After</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" id="toggleSummaryBtn" onclick="toggleSummarySection()" class="px-3.5 py-2 text-xs font-semibold bg-amber-50 border border-amber-300 text-amber-800 rounded-lg hover:bg-amber-100 shadow-sm">
+          🙈 Hide Summary
+        </button>
+        <a href="/kebersihan2/api/sites/template" class="px-3.5 py-2 text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 shadow-sm">
+          ⬇ Template Excel
+        </a>
+        <button type="button" onclick="openBulkModal()" class="px-3.5 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-sm">
+          ⬆ Upload Bulking
+        </button>
+        <a href="/kebersihan2/api/sites/export" class="px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm">
+          📊 Export Excel
+        </a>
+        <button type="button" onclick="openAddModal()" class="px-3.5 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 shadow-sm">
+          + Tambah Site
+        </button>
+      </div>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="apiErrorBanner" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
+
+    <!-- SUMMARY & DAILY TRACKER SECTION (BISA HIDE / UNHIDE) -->
+    <div id="summarySection">
+      <!-- 4 Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+        <div onclick="resetFilters()" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-400 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Site</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 font-semibold">Semua</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900" id="sumTotalSite">0</div>
+          <p class="text-[11px] text-slate-500 mt-1" id="sumFotoCount">Dokumentasi foto: 0 Before / 0 After</p>
+        </div>
+
+        <div onclick="quickFilterKebersihan('Sudah di bersihkan')" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-emerald-400 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sudah Dibersihkan</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold" id="sumCleanPct">0%</span>
+          </div>
+          <div class="text-2xl font-bold text-emerald-600" id="sumCleanSite">0</div>
+          <p class="text-[11px] text-slate-500 mt-1">Klik untuk filter site bersih</p>
+        </div>
+
+        <div onclick="quickFilterKebersihan('Belum dibersihkan')" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-rose-400 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Belum Dibersihkan</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold" id="sumUnmonitored">0 Tidak Termonitor</span>
+          </div>
+          <div class="text-2xl font-bold text-rose-600" id="sumDirtySite">0</div>
+          <p class="text-[11px] text-slate-500 mt-1">Klik untuk filter belum dibersihkan</p>
+        </div>
+
+        <div onclick="quickFilterRumput('Perlu Babat (> 10 cm)')" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-amber-400 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Rumput Rapi (≤ 5 cm)</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold" id="sumNeedCut">0 Perlu Babat</span>
+          </div>
+          <div class="text-2xl font-bold text-slate-900" id="sumGrassNeat">0</div>
+          <p class="text-[11px] text-rose-600 font-medium mt-1" id="sumOvergrowth">0 Semak Tinggi / Overgrowth</p>
+        </div>
+      </div>
+
+      <!-- DAILY TRACKER: GRAFIK & TABEL (HANYA YANG PUNYA TANGGAL DIBERSIHKAN) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mb-5">
+        <div class="xl:col-span-5 bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Daily Tracker — Grafik Peningkatan Bersih</h2>
+              <p class="text-[11px] text-slate-500">Hanya menghitung data <b>Sudah di bersihkan</b> yang memiliki <b>tanggal</b></p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap" id="todayCleanedBadge">
+              Hari ini: 0 Site
+            </span>
+          </div>
+
+          <div id="dailyChartContainer" class="h-44 flex items-end justify-between gap-2 pt-4 pb-1 px-2 bg-slate-50 rounded-lg border border-slate-100"></div>
+        </div>
+
+        <div class="xl:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Tabel Daily Tracker (Hanya Yang Ada Tanggalnya)</h2>
+              <p class="text-[11px] text-slate-500">Data tanpa tanggal tidak masuk ke tracker; update otomatis saat tanggal/status diubah</p>
+            </div>
+            <select id="dailyDateFilter" onchange="renderDailyTracker()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="">Semua Tanggal</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto max-h-48">
+            <table class="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr class="bg-slate-100 text-[10px] font-bold uppercase text-slate-600 border-b border-slate-200">
+                  <th class="py-2 px-3">TGL DIBERSIHKAN</th>
+                  <th class="py-2 px-3">SITE ID</th>
+                  <th class="py-2 px-3">SITE NAME</th>
+                  <th class="py-2 px-3">KAB/KOTA</th>
+                  <th class="py-2 px-3">KECAMATAN</th>
+                  <th class="py-2 px-3 text-center">STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="dailyTrackerBody" class="divide-y divide-slate-100 text-xs text-slate-700"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Site ID, Site Name, Kab/Kota..." class="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+      <select id="filterKebersihan" onchange="renderTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+        <option value="">Semua Status Kebersihan</option>
+        <option value="Sudah di bersihkan">Sudah di bersihkan</option>
+        <option value="Belum dibersihkan">Belum dibersihkan</option>
+        <option value="Tidak termonitor">Tidak termonitor</option>
+      </select>
+      <select id="filterRumput" onchange="renderTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+        <option value="">Semua Kondisi Rumput</option>
+        <option value="Rapi (≤ 5 cm)">Rapi (≤ 5 cm)</option>
+        <option value="Perlu Babat (> 10 cm)">Perlu Babat (> 10 cm)</option>
+        <option value="Semak Tinggi / Overgrowth">Semak Tinggi / Overgrowth</option>
+        <option value="Belum Dicek">Belum Dicek</option>
+      </select>
+      <div class="flex items-center justify-end text-xs font-medium text-slate-500" id="summaryText">
+        Memuat data...
+      </div>
+    </div>
+
+    <!-- Main Table -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead>
+            <tr class="table-header-dark text-[11px] font-bold uppercase tracking-wider">
+              <th class="py-3.5 px-4 text-center">NO</th>
+              <th class="py-3.5 px-4">SITE ID</th>
+              <th class="py-3.5 px-4">SITE NAME</th>
+              <th class="py-3.5 px-4">OPSEL</th>
+              <th class="py-3.5 px-4">KONSORSIUM</th>
+              <th class="py-3.5 px-4">PROVINSI</th>
+              <th class="py-3.5 px-4">KAB/KOTA</th>
+              <th class="py-3.5 px-4">KECAMATAN</th>
+              <th class="py-3.5 px-4 text-center">KEBERSIHAN</th>
+              <th class="py-3.5 px-4 text-center">TGL DIBERSIHKAN</th>
+              <th class="py-3.5 px-4 text-center">KONDISI RUMPUT</th>
+              <th class="py-3.5 px-4 text-center">FOTO BEFORE / AFTER</th>
+              <th class="py-3.5 px-4 text-center">AKSI</th>
+            </tr>
+          </thead>
+          <tbody id="siteTableBody" class="divide-y divide-slate-200 text-xs font-medium text-slate-700"></tbody>
+        </table>
+      </div>
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-600" id="footerCount">
+        Menampilkan 0 dari 0 Site
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL BACKDATE TANGGAL DIBERSIHKAN -->
+  <div id="cleanDateModal" class="fixed inset-0 bg-slate-900/65 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Konfirmasi Dibersihkan Kapan</h3>
+          <p class="text-xs text-slate-500" id="cleanDateSubtitle">Site ID - Site Name</p>
+        </div>
+        <button type="button" onclick="closeCleanDateModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="submitCleanDate(event)" class="text-xs">
+        <input type="hidden" id="cleanDateSiteId">
+        <div class="mb-4">
+          <label class="font-semibold text-slate-700 block mb-1">Tanggal Dibersihkan (Bisa Backdate)</label>
+          <input type="date" id="cleanDateInput" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          <p class="text-[11px] text-slate-500 mt-1">Pilih tanggal pembersihan (bisa hari ini atau tanggal sebelumnya).</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeCleanDateModal()" class="px-4 py-2 font-semibold bg-slate-100 text-slate-700 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">Simpan Status Bersih</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL FOTO BEFORE / AFTER (BISA HAPUS UNTUK DIGANTI) -->
+  <div id="photoModal" class="fixed inset-0 bg-slate-900/65 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-5xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <div>
+          <h3 class="text-xl font-bold text-slate-900" id="photoModalTitle">Dokumentasi Before & After</h3>
+          <p class="text-xs text-slate-500" id="photoModalSubtitle">Site ID - Site Name</p>
+        </div>
+        <button type="button" onclick="closePhotoModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
+      </div>
+
+      <div id="photoModalAlert" class="hidden mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
+
+      <form id="photoForm" onsubmit="submitPhotos(event)">
+        <input type="hidden" id="photoSiteId">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-4">
+          <!-- BEFORE -->
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label class="text-xs font-bold text-slate-700 uppercase">Foto Before (Sebelum)</label>
+              <div class="flex items-center gap-2">
+                <a id="linkFullBefore" href="#" target="_blank" class="hidden text-[11px] font-semibold text-blue-600 hover:underline">Ukuran Penuh ↗</a>
+                <button type="button" id="btnDeleteBefore" onclick="deletePhoto('before')" class="hidden px-2 py-0.5 text-[11px] font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 rounded">
+                  🗑 Hapus Foto
+                </button>
+              </div>
+            </div>
+            <div class="h-64 sm:h-72 bg-slate-200 rounded-xl overflow-hidden mb-3 flex items-center justify-center border border-dashed border-slate-400">
+              <img id="previewBefore" src="" alt="Before" class="w-full h-full object-contain bg-slate-900 hidden">
+              <span id="placeholderBefore" class="text-xs text-slate-500">Belum ada foto Before</span>
+            </div>
+            <input type="file" id="inputBefore" name="fotoBefore" accept="image/*" onchange="previewImage(this, 'previewBefore', 'placeholderBefore', 'linkFullBefore', 'btnDeleteBefore')" class="text-xs w-full">
+            <p class="text-[10px] text-slate-500 mt-1">Pilih file baru untuk mengganti, atau klik <b>Hapus Foto</b> untuk mengosongkan.</p>
+          </div>
+
+          <!-- AFTER -->
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label class="text-xs font-bold text-slate-700 uppercase">Foto After (Sesudah)</label>
+              <div class="flex items-center gap-2">
+                <a id="linkFullAfter" href="#" target="_blank" class="hidden text-[11px] font-semibold text-emerald-600 hover:underline">Ukuran Penuh ↗</a>
+                <button type="button" id="btnDeleteAfter" onclick="deletePhoto('after')" class="hidden px-2 py-0.5 text-[11px] font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 rounded">
+                  🗑 Hapus Foto
+                </button>
+              </div>
+            </div>
+            <div class="h-64 sm:h-72 bg-slate-200 rounded-xl overflow-hidden mb-3 flex items-center justify-center border border-dashed border-slate-400">
+              <img id="previewAfter" src="" alt="After" class="w-full h-full object-contain bg-slate-900 hidden">
+              <span id="placeholderAfter" class="text-xs text-slate-500">Belum ada foto After</span>
+            </div>
+            <input type="file" id="inputAfter" name="fotoAfter" accept="image/*" onchange="previewImage(this, 'previewAfter', 'placeholderAfter', 'linkFullAfter', 'btnDeleteAfter')" class="text-xs w-full">
+            <p class="text-[10px] text-slate-500 mt-1">Pilih file baru untuk mengganti, atau klik <b>Hapus Foto</b> untuk mengosongkan.</p>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Lapangan / Keterangan Rumput</label>
+          <input type="text" id="photoCatatan" name="catatan" placeholder="Contoh: Rumput area shelter & pagar sudah dibabat bersih" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closePhotoModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700">Simpan Foto & Catatan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT SITE -->
+  <div id="editModal" class="fixed inset-0 bg-slate-900/65 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Edit Data Site</h3>
+        <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="submitEditSite(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <input type="hidden" id="editId">
+        <div>
+          <label class="font-semibold block mb-1">SITE ID *</label>
+          <input type="text" id="editSiteId" required class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">SITE NAME *</label>
+          <input type="text" id="editSiteName" required class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">OPSEL</label>
+          <input type="text" id="editOpsel" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KONSORSIUM</label>
+          <input type="text" id="editKonsorsium" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">PROVINSI</label>
+          <input type="text" id="editProvinsi" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KAB/KOTA</label>
+          <input type="text" id="editKabKota" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KECAMATAN</label>
+          <input type="text" id="editKecamatan" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KEBERSIHAN</label>
+          <select id="editKebersihan" onchange="handleEditKebersihanChange()" class="w-full px-3 py-2 border rounded-lg bg-white">
+            <option value="Belum dibersihkan">Belum dibersihkan</option>
+            <option value="Sudah di bersihkan">Sudah di bersihkan</option>
+            <option value="Tidak termonitor">Tidak termonitor</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">TGL DIBERSIHKAN (BACKDATE)</label>
+          <input type="date" id="editTanggalDibersihkan" class="w-full px-3 py-2 border rounded-lg bg-white">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KONDISI RUMPUT</label>
+          <select id="editRumput" class="w-full px-3 py-2 border rounded-lg bg-white">
+            <option value="Rapi (≤ 5 cm)">Rapi (≤ 5 cm)</option>
+            <option value="Perlu Babat (> 10 cm)">Perlu Babat (> 10 cm)</option>
+            <option value="Semak Tinggi / Overgrowth">Semak Tinggi / Overgrowth</option>
+            <option value="Belum Dicek">Belum Dicek</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="font-semibold block mb-1">CATATAN</label>
+          <input type="text" id="editCatatan" class="w-full px-3 py-2 border rounded-lg">
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 mt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 font-semibold bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL UPLOAD BULKING -->
+  <div id="bulkModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Upload Bulking Data Site</h3>
+        <button type="button" onclick="closeBulkModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-4">Unggah file Excel (<code>.xlsx</code>, <code>.xls</code>) atau <code>.csv</code> sesuai template (mendukung kolom <code>TGL DIBERSIHKAN</code> untuk backdate).</p>
+      <form onsubmit="submitBulk(event)">
+        <input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" required class="w-full text-xs border border-slate-300 rounded-lg p-2 mb-4">
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeBulkModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Proses Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH SITE -->
+  <div id="addModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Tambah Site Baru</h3>
+        <button type="button" onclick="closeAddModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="submitAddSite(event)" class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="font-semibold block mb-1">SITE ID *</label>
+          <input type="text" id="newSiteId" required placeholder="PAP0072" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">SITE NAME *</label>
+          <input type="text" id="newSiteName" required placeholder="NAMA SITE" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">OPSEL</label>
+          <input type="text" id="newOpsel" value="TELKOMSEL" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KONSORSIUM</label>
+          <input type="text" id="newKonsorsium" value="LA-HW-SEI" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">PROVINSI</label>
+          <input type="text" id="newProvinsi" placeholder="PAPUA" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div>
+          <label class="font-semibold block mb-1">KAB/KOTA</label>
+          <input type="text" id="newKabKota" placeholder="NABIRE" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div class="col-span-2">
+          <label class="font-semibold block mb-1">KECAMATAN</label>
+          <input type="text" id="newKecamatan" placeholder="WAPOGA" class="w-full px-3 py-2 border rounded-lg uppercase">
+        </div>
+        <div class="col-span-2 flex justify-end gap-2 mt-2">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 font-semibold bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 font-semibold bg-slate-900 text-white rounded-lg">Simpan Site</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/kebersihan2/api/sites';
+    let allSites = [];
+    let dailyLogs = [];
+    let summaryHidden = false;
+
+    const kebersihanOptions = ['Belum dibersihkan', 'Sudah di bersihkan', 'Tidak termonitor'];
+    const rumputOptions = ['Rapi (≤ 5 cm)', 'Perlu Babat (> 10 cm)', 'Semak Tinggi / Overgrowth', 'Belum Dicek'];
+
+    function getLocalToday() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeDateClient(val) {
+      if (!val) return '';
+      const str = String(val).trim();
+      if (!str || str === '-') return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      return '';
+    }
+
+    function normalizeStatusClient(val) {
+      return String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function toggleSummarySection() {
+      summaryHidden = !summaryHidden;
+      const section = document.getElementById('summarySection');
+      const btn = document.getElementById('toggleSummaryBtn');
+      if (summaryHidden) {
+        section.classList.add('hidden');
+        btn.textContent = '👁 Unhide Summary';
+      } else {
+        section.classList.remove('hidden');
+        btn.textContent = '🙈 Hide Summary';
+      }
+    }
+
+    function showBanner(msg) {
+      const el = document.getElementById('apiErrorBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideBanner() {
+      document.getElementById('apiErrorBanner').classList.add('hidden');
+    }
+
+    function showPhotoAlert(msg) {
+      const el = document.getElementById('photoModalAlert');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hidePhotoAlert() {
+      const el = document.getElementById('photoModalAlert');
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function updateSummaryCards(data) {
+      const total = data.length;
+      const clean = data.filter(s => normalizeStatusClient(s.kebersihan) === 'sudah di bersihkan').length;
+      const dirty = data.filter(s => normalizeStatusClient(s.kebersihan) === 'belum dibersihkan').length;
+      const unmonitored = data.filter(s => normalizeStatusClient(s.kebersihan) === 'tidak termonitor').length;
+
+      const grassNeat = data.filter(s => s.rumput === 'Rapi (≤ 5 cm)').length;
+      const needCut = data.filter(s => s.rumput === 'Perlu Babat (> 10 cm)').length;
+      const overgrowth = data.filter(s => s.rumput === 'Semak Tinggi / Overgrowth').length;
+
+      const beforeCount = data.filter(s => Boolean(s.fotoBefore)).length;
+      const afterCount = data.filter(s => Boolean(s.fotoAfter)).length;
+      const cleanPct = total > 0 ? Math.round((clean / total) * 100) : 0;
+
+      document.getElementById('sumTotalSite').textContent = total;
+      document.getElementById('sumFotoCount').textContent = `Dokumentasi foto: ${beforeCount} Before / ${afterCount} After`;
+      document.getElementById('sumCleanSite').textContent = clean;
+      document.getElementById('sumCleanPct').textContent = `${cleanPct}%`;
+      document.getElementById('sumDirtySite').textContent = dirty;
+      document.getElementById('sumUnmonitored').textContent = `${unmonitored} Tidak Termonitor`;
+      document.getElementById('sumGrassNeat').textContent = grassNeat;
+      document.getElementById('sumNeedCut').textContent = `${needCut} Perlu Babat`;
+      document.getElementById('sumOvergrowth').textContent = `${overgrowth} Semak Tinggi / Overgrowth`;
+    }
+
+    function getDatedCleanedRows() {
+      return allSites
+        .filter(s => {
+          const isCleaned = normalizeStatusClient(s.kebersihan) === 'sudah di bersihkan';
+          const validDate = normalizeDateClient(s.tanggalDibersihkan);
+          return isCleaned && Boolean(validDate);
+        })
+        .map(s => ({
+          date: normalizeDateClient(s.tanggalDibersihkan),
+          id: s.id,
+          siteId: s.siteId,
+          siteName: s.siteName,
+          kabKota: s.kabKota,
+          kecamatan: s.kecamatan,
+          kebersihan: s.kebersihan
+        }));
+    }
+
+    function renderDailyTracker() {
+      const datedRows = getDatedCleanedRows();
+      const today = getLocalToday();
+      const todayCount = datedRows.filter(l => l.date === today).length;
+      document.getElementById('todayCleanedBadge').textContent = `Hari ini: ${todayCount} Site`;
+
+      const dateSelect = document.getElementById('dailyDateFilter');
+      const currentSelected = dateSelect.value;
+      const uniqueDates = [...new Set(datedRows.map(l => l.date))].sort().reverse();
+      dateSelect.innerHTML = `<option value="">Semua Tanggal (${datedRows.length})</option>` +
+        uniqueDates.map(d => `<option value="${d}" ${d === currentSelected ? 'selected' : ''}>${d}</option>`).join('');
+
+      const last7Days = [];
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date();
+        dt.setDate(dt.getDate() - i);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        const key = `${y}-${m}-${day}`;
+        const label = `${day}/${m}`;
+        const count = datedRows.filter(l => l.date === key).length;
+        last7Days.push({ key, label, count });
+      }
+
+      const maxVal = Math.max(1, ...last7Days.map(d => d.count));
+      const chartEl = document.getElementById('dailyChartContainer');
+      chartEl.innerHTML = last7Days.map(item => {
+        const heightPct = Math.round((item.count / maxVal) * 100);
+        return `
+          <div onclick="filterByTrackerDate('${item.key}')" title="${item.key}: ${item.count} site bertanggal" class="flex-1 flex flex-col items-center justify-end h-full cursor-pointer group">
+            <span class="text-[10px] font-bold text-slate-700 mb-1">${item.count}</span>
+            <div class="w-full max-w-[34px] rounded-t-md bg-emerald-500 group-hover:bg-emerald-600 transition-all" style="height: ${item.count > 0 ? Math.max(heightPct, 12) : 4}%;"></div>
+            <span class="text-[10px] text-slate-500 mt-1.5 font-medium">${item.label}</span>
+          </div>
+        `;
+      }).join('');
+
+      const filteredLogs = (currentSelected
+        ? datedRows.filter(l => l.date === currentSelected)
+        : datedRows
+      ).slice().reverse();
+
+      const tbody = document.getElementById('dailyTrackerBody');
+      if (filteredLogs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Belum ada data <b>Sudah di bersihkan</b> yang memiliki tanggal.</td></tr>`;
+      } else {
+        tbody.innerHTML = filteredLogs.map(log => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-emerald-700">${log.date}</td>
+            <td class="py-2 px-3 font-bold text-blue-600">${log.siteId}</td>
+            <td class="py-2 px-3 font-semibold text-slate-800">${log.siteName}</td>
+            <td class="py-2 px-3">${log.kabKota || '-'}</td>
+            <td class="py-2 px-3">${log.kecamatan || '-'}</td>
+            <td class="py-2 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                ${log.kebersihan}
+              </span>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function filterByTrackerDate(dateStr) {
+      document.getElementById('dailyDateFilter').value = dateStr;
+      renderDailyTracker();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('filterKebersihan').value = '';
+      document.getElementById('filterRumput').value = '';
+      renderTable();
+    }
+
+    function quickFilterKebersihan(status) {
+      document.getElementById('filterKebersihan').value = status;
+      renderTable();
+    }
+
+    function quickFilterRumput(status) {
+      document.getElementById('filterRumput').value = status;
+      renderTable();
+    }
+
+    function refreshAllViews() {
+      updateSummaryCards(allSites);
+      renderDailyTracker();
+      renderTable();
+    }
+
+    async function fetchSites() {
+      try {
+        const res = await fetch(API_BASE);
+        if (!res.ok) throw new Error(`HTTP ${res.status} (${res.statusText})`);
+        const payload = await res.json();
+        allSites = Array.isArray(payload) ? payload : (payload.sites || []);
+        dailyLogs = Array.isArray(payload) ? [] : (payload.dailyLogs || []);
+        hideBanner();
+        refreshAllViews();
+      } catch (err) {
+        console.error('Gagal memuat data:', err);
+        document.getElementById('summaryText').textContent = 'Gagal memuat data';
+        showBanner(`Koneksi ke ${API_BASE} gagal: ${err.message}. Pastikan server Node.js sudah di-restart dan router /kebersihan2 terdaftar.`);
+      }
+    }
+
+    function getKebersihanBadge(status) {
+      const norm = normalizeStatusClient(status);
+      if (norm === 'sudah di bersihkan') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+      if (norm === 'belum dibersihkan') return 'bg-rose-100 text-rose-700 border-rose-200';
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    function getRumputBadge(status) {
+      if (status === 'Rapi (≤ 5 cm)') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+      if (status === 'Perlu Babat (> 10 cm)') return 'bg-amber-100 text-amber-700 border-amber-200';
+      if (status === 'Semak Tinggi / Overgrowth') return 'bg-rose-100 text-rose-700 border-rose-200';
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const fKeb = document.getElementById('filterKebersihan').value;
+      const fRum = document.getElementById('filterRumput').value;
+
+      const filtered = allSites.filter(s => {
+        const matchText = [s.siteId, s.siteName, s.kabKota, s.kecamatan, s.provinsi, s.tanggalDibersihkan].join(' ').toLowerCase().includes(q);
+        const matchKeb = !fKeb || s.kebersihan === fKeb;
+        const matchRum = !fRum || s.rumput === fRum;
+        return matchText && matchKeb && matchRum;
+      });
+
+      const tbody = document.getElementById('siteTableBody');
+      tbody.innerHTML = filtered.map((s, idx) => {
+        const isCleaned = normalizeStatusClient(s.kebersihan) === 'sudah di bersihkan';
+        const validDate = normalizeDateClient(s.tanggalDibersihkan);
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="py-3 px-4 text-center text-slate-400">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold text-blue-600">${s.siteId}</td>
+            <td class="py-3 px-4 font-bold text-slate-800">${s.siteName}</td>
+            <td class="py-3 px-4">${s.opsel}</td>
+            <td class="py-3 px-4">${s.konsorsium}</td>
+            <td class="py-3 px-4">${s.provinsi}</td>
+            <td class="py-3 px-4">${s.kabKota}</td>
+            <td class="py-3 px-4 font-semibold">${s.kecamatan}</td>
+            <td class="py-3 px-4 text-center">
+              <button type="button" onclick="cycleKebersihan('${s.id}')" title="Klik untuk ubah status" class="px-3 py-1 rounded-full text-[11px] font-semibold border ${getKebersihanBadge(s.kebersihan)}">
+                ${s.kebersihan}
+              </button>
+            </td>
+            <td class="py-3 px-4 text-center font-semibold text-slate-700">
+              ${isCleaned ? (validDate || '-') : '-'}
+            </td>
+            <td class="py-3 px-4 text-center">
+              <button type="button" onclick="cycleRumput('${s.id}')" title="Klik untuk ubah kondisi rumput" class="px-3 py-1 rounded-full text-[11px] font-semibold border ${getRumputBadge(s.rumput)}">
+                ${s.rumput}
+              </button>
+            </td>
+            <td class="py-3 px-4 text-center">
+              <div class="flex items-center justify-center gap-2">
+                ${s.fotoBefore ? `<img src="${s.fotoBefore}" onclick="openPhotoModal('${s.id}')" class="w-8 h-8 rounded object-cover border border-slate-300 cursor-pointer" title="Before">` : `<span class="text-[10px] text-slate-400">No Before</span>`}
+                ${s.fotoAfter ? `<img src="${s.fotoAfter}" onclick="openPhotoModal('${s.id}')" class="w-8 h-8 rounded object-cover border border-emerald-400 cursor-pointer" title="After">` : `<span class="text-[10px] text-slate-400">No After</span>`}
+                <button type="button" onclick="openPhotoModal('${s.id}')" class="px-2 py-1 text-[11px] bg-blue-50 text-blue-600 hover:bg-blue-100 rounded font-semibold">
+                  📷 Foto
+                </button>
+              </div>
+            </td>
+            <td class="py-3 px-4 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button type="button" onclick="openEditModal('${s.id}')" class="text-blue-600 hover:text-blue-800 font-semibold px-2 py-1 rounded hover:bg-blue-50" title="Edit Site">✏</button>
+                <button type="button" onclick="deleteSite('${s.id}')" class="text-rose-500 hover:text-rose-700 font-semibold px-2 py-1 rounded hover:bg-rose-50" title="Hapus Site">🗑</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const cleanCount = allSites.filter(s => normalizeStatusClient(s.kebersihan) === 'sudah di bersihkan').length;
+      document.getElementById('summaryText').textContent = `Bersih: ${cleanCount} / ${allSites.length} Site`;
+      document.getElementById('footerCount').textContent = `Menampilkan ${filtered.length} dari ${allSites.length} Site`;
+    }
+
+    async function cycleKebersihan(id) {
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (!site) return;
+      const next = kebersihanOptions[(kebersihanOptions.indexOf(site.kebersihan) + 1) % kebersihanOptions.length];
+
+      if (next === 'Sudah di bersihkan') {
+        document.getElementById('cleanDateSiteId').value = site.id;
+        document.getElementById('cleanDateSubtitle').textContent = `${site.siteId} — ${site.siteName}`;
+        document.getElementById('cleanDateInput').value = normalizeDateClient(site.tanggalDibersihkan) || '';
+        document.getElementById('cleanDateModal').classList.remove('hidden');
+        document.getElementById('cleanDateModal').classList.add('flex');
+        return;
+      }
+
+      site.kebersihan = next;
+      site.tanggalDibersihkan = '';
+      refreshAllViews();
+
+      await fetch(`${API_BASE}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kebersihan: next, tanggalDibersihkan: '' })
+      });
+      fetchSites();
+    }
+
+    function closeCleanDateModal() {
+      document.getElementById('cleanDateModal').classList.add('hidden');
+      document.getElementById('cleanDateModal').classList.remove('flex');
+    }
+
+    async function submitCleanDate(e) {
+      e.preventDefault();
+      const id = document.getElementById('cleanDateSiteId').value;
+      const tanggalDibersihkan = normalizeDateClient(document.getElementById('cleanDateInput').value);
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (site) {
+        site.kebersihan = 'Sudah di bersihkan';
+        site.tanggalDibersihkan = tanggalDibersihkan;
+        refreshAllViews();
+      }
+      await fetch(`${API_BASE}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kebersihan: 'Sudah di bersihkan',
+          tanggalDibersihkan
+        })
+      });
+      closeCleanDateModal();
+      fetchSites();
+    }
+
+    async function cycleRumput(id) {
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (!site) return;
+      const next = rumputOptions[(rumputOptions.indexOf(site.rumput) + 1) % rumputOptions.length];
+      site.rumput = next;
+      refreshAllViews();
+
+      await fetch(`${API_BASE}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rumput: next })
+      });
+      fetchSites();
+    }
+
+    function setPhotoSlotUI(type, url) {
+      const isBefore = type === 'before';
+      const img = document.getElementById(isBefore ? 'previewBefore' : 'previewAfter');
+      const ph = document.getElementById(isBefore ? 'placeholderBefore' : 'placeholderAfter');
+      const link = document.getElementById(isBefore ? 'linkFullBefore' : 'linkFullAfter');
+      const btnDel = document.getElementById(isBefore ? 'btnDeleteBefore' : 'btnDeleteAfter');
+
+      if (url) {
+        img.src = url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        link.href = url;
+        link.classList.remove('hidden');
+        btnDel.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        link.href = '#';
+        link.classList.add('hidden');
+        btnDel.classList.add('hidden');
+      }
+    }
+
+    function openPhotoModal(id) {
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (!site) return;
+      hidePhotoAlert();
+      document.getElementById('photoSiteId').value = site.id;
+      document.getElementById('photoModalTitle').textContent = `Foto Before & After — ${site.siteId}`;
+      document.getElementById('photoModalSubtitle').textContent = `${site.siteName} (${site.kabKota})`;
+      document.getElementById('photoCatatan').value = site.catatan || '';
+      document.getElementById('inputBefore').value = '';
+      document.getElementById('inputAfter').value = '';
+
+      setPhotoSlotUI('before', site.fotoBefore || '');
+      setPhotoSlotUI('after', site.fotoAfter || '');
+
+      document.getElementById('photoModal').classList.remove('hidden');
+      document.getElementById('photoModal').classList.add('flex');
+    }
+
+    function closePhotoModal() {
+      hidePhotoAlert();
+      document.getElementById('photoModal').classList.add('hidden');
+      document.getElementById('photoModal').classList.remove('flex');
+    }
+
+    function previewImage(input, imgId, placeholderId, linkId, btnDelId) {
+      if (input.files && input.files[0]) {
+        hidePhotoAlert();
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = document.getElementById(imgId);
+          img.src = e.target.result;
+          img.classList.remove('hidden');
+          document.getElementById(placeholderId).classList.add('hidden');
+          if (linkId) {
+            const link = document.getElementById(linkId);
+            link.href = e.target.result;
+            link.classList.remove('hidden');
+          }
+          if (btnDelId) {
+            document.getElementById(btnDelId).classList.remove('hidden');
+          }
+        };
+        reader.readAsDataURL(input.files[0]);
+      }
+    }
+
+    async function deletePhoto(type) {
+      const id = document.getElementById('photoSiteId').value;
+      const inputEl = document.getElementById(type === 'before' ? 'inputBefore' : 'inputAfter');
+      if (!id) return;
+      hidePhotoAlert();
+
+      if (inputEl && inputEl.files && inputEl.files.length > 0) {
+        inputEl.value = '';
+        const site = allSites.find(s => String(s.id) === String(id));
+        const existingUrl = site ? (type === 'before' ? site.fotoBefore : site.fotoAfter) : '';
+        setPhotoSlotUI(type, existingUrl || '');
+        if (!existingUrl) return;
+      }
+
+      if (!confirm(`Hapus foto ${type.toUpperCase()} ini agar bisa diganti?`)) return;
+
+      try {
+        // Coba endpoint khusus foto terlebih dahulu; jika 404/405 gunakan PUT /api/sites/:id
+        let res = await fetch(`${API_BASE}/${id}/photos/${type}`, { method: 'DELETE' });
+        if (!res.ok && (res.status === 404 || res.status === 405)) {
+          const fieldBody = type === 'before' ? { fotoBefore: '' } : { fotoAfter: '' };
+          res = await fetch(`${API_BASE}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(fieldBody)
+          });
+        }
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.message || `HTTP ${res.status}`);
+        }
+
+        const updated = await res.json();
+        const site = allSites.find(s => String(s.id) === String(id));
+        if (site) {
+          if (type === 'before') {
+            site.fotoBefore = updated.fotoBefore !== undefined ? updated.fotoBefore : '';
+          } else {
+            site.fotoAfter = updated.fotoAfter !== undefined ? updated.fotoAfter : '';
+          }
+        }
+        if (inputEl) inputEl.value = '';
+        setPhotoSlotUI(type, type === 'before' ? (site ? site.fotoBefore : '') : (site ? site.fotoAfter : ''));
+        refreshAllViews();
+        await fetchSites();
+      } catch (err) {
+        console.error('Error deletePhoto:', err);
+        showPhotoAlert(`Gagal menghapus foto ${type.toUpperCase()}: ${err.message}`);
+      }
+    }
+
+    async function submitPhotos(e) {
+      e.preventDefault();
+      hidePhotoAlert();
+      const id = document.getElementById('photoSiteId').value;
+      const formData = new FormData(document.getElementById('photoForm'));
+      const res = await fetch(`${API_BASE}/${id}/photos`, { method: 'POST', body: formData });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        showPhotoAlert(errBody.message || `Gagal menyimpan foto (HTTP ${res.status})`);
+        return;
+      }
+      closePhotoModal();
+      fetchSites();
+    }
+
+    function handleEditKebersihanChange() {
+      const keb = document.getElementById('editKebersihan').value;
+      const input = document.getElementById('editTanggalDibersihkan');
+      if (normalizeStatusClient(keb) === 'sudah di bersihkan') {
+        input.disabled = false;
+      } else {
+        input.value = '';
+        input.disabled = true;
+      }
+    }
+
+    function openEditModal(id) {
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (!site) return;
+      document.getElementById('editId').value = site.id;
+      document.getElementById('editSiteId').value = site.siteId || '';
+      document.getElementById('editSiteName').value = site.siteName || '';
+      document.getElementById('editOpsel').value = site.opsel || '';
+      document.getElementById('editKonsorsium').value = site.konsorsium || '';
+      document.getElementById('editProvinsi').value = site.provinsi || '';
+      document.getElementById('editKabKota').value = site.kabKota || '';
+      document.getElementById('editKecamatan').value = site.kecamatan || '';
+      document.getElementById('editKebersihan').value = site.kebersihan || 'Belum dibersihkan';
+      document.getElementById('editTanggalDibersihkan').value = normalizeDateClient(site.tanggalDibersihkan);
+      document.getElementById('editRumput').value = site.rumput || 'Belum Dicek';
+      document.getElementById('editCatatan').value = site.catatan || '';
+      handleEditKebersihanChange();
+
+      document.getElementById('editModal').classList.remove('hidden');
+      document.getElementById('editModal').classList.add('flex');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+      document.getElementById('editModal').classList.remove('flex');
+    }
+
+    async function submitEditSite(e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const kebVal = document.getElementById('editKebersihan').value;
+      const tglVal = normalizeStatusClient(kebVal) === 'sudah di bersihkan'
+        ? normalizeDateClient(document.getElementById('editTanggalDibersihkan').value)
+        : '';
+
+      const payload = {
+        siteId: document.getElementById('editSiteId').value,
+        siteName: document.getElementById('editSiteName').value,
+        opsel: document.getElementById('editOpsel').value,
+        konsorsium: document.getElementById('editKonsorsium').value,
+        provinsi: document.getElementById('editProvinsi').value,
+        kabKota: document.getElementById('editKabKota').value,
+        kecamatan: document.getElementById('editKecamatan').value,
+        kebersihan: kebVal,
+        tanggalDibersihkan: tglVal,
+        rumput: document.getElementById('editRumput').value,
+        catatan: document.getElementById('editCatatan').value
+      };
+
+      const site = allSites.find(s => String(s.id) === String(id));
+      if (site) {
+        Object.assign(site, payload);
+        refreshAllViews();
+      }
+
+      await fetch(`${API_BASE}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeEditModal();
+      fetchSites();
+    }
+
+    function openBulkModal() {
+      document.getElementById('bulkModal').classList.remove('hidden');
+      document.getElementById('bulkModal').classList.add('flex');
+    }
+    function closeBulkModal() {
+      document.getElementById('bulkModal').classList.add('hidden');
+      document.getElementById('bulkModal').classList.remove('flex');
+    }
+    async function submitBulk(e) {
+      e.preventDefault();
+      const formData = new FormData();
+      formData.append('file', document.getElementById('bulkFile').files[0]);
+      const res = await fetch(`${API_BASE}/bulk`, { method: 'POST', body: formData });
+      const result = await res.json();
+      alert(result.message);
+      closeBulkModal();
+      fetchSites();
+    }
+
+    function openAddModal() {
+      document.getElementById('addModal').classList.remove('hidden');
+      document.getElementById('addModal').classList.add('flex');
+    }
+    function closeAddModal() {
+      document.getElementById('addModal').classList.add('hidden');
+      document.getElementById('addModal').classList.remove('flex');
+    }
+    async function submitAddSite(e) {
+      e.preventDefault();
+      const payload = {
+        siteId: document.getElementById('newSiteId').value,
+        siteName: document.getElementById('newSiteName').value,
+        opsel: document.getElementById('newOpsel').value,
+        konsorsium: document.getElementById('newKonsorsium').value,
+        provinsi: document.getElementById('newProvinsi').value,
+        kabKota: document.getElementById('newKabKota').value,
+        kecamatan: document.getElementById('newKecamatan').value
+      };
+      await fetch(API_BASE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeAddModal();
+      fetchSites();
+    }
+
+    async function deleteSite(id) {
+      if (!confirm('Hapus site ini dari daftar?')) return;
+      allSites = allSites.filter(s => String(s.id) !== String(id));
+      refreshAllViews();
+      await fetch(`${API_BASE}/${id}`, { method: 'DELETE' });
+      fetchSites();
+    }
+
+    fetchSites();
+  </script>
+</body>
+</html>

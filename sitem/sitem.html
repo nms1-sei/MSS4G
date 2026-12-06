@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Management Dashboard - Node.js Server</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- SheetJS CDN (Excel / CSV Reader & Writer) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .sticky-col-1 { position: sticky; left: 0; z-index: 20; background-color: inherit; }
+        .sticky-col-2 { position: sticky; left: 120px; z-index: 20; background-color: inherit; }
+        th.sticky-col-1, th.sticky-col-2 { z-index: 30 !important; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid font-bold fa-tower-cell text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-white leading-tight">Telecom Site Manager</h1>
+                    <p class="text-xs text-slate-400">Node.js Server & Database Active</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <button onclick="openServerConfigModal()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 border border-slate-600">
+                    <i class="fa-solid fa-server text-emerald-400"></i>
+                    <span class="hidden sm:inline">Server URL</span>
+                </button>
+                <button onclick="downloadTemplate()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 border border-slate-600">
+                    <i class="fa-solid fa-file-arrow-down text-indigo-400"></i>
+                    <span class="hidden sm:inline">Template Excel</span>
+                </button>
+                <label class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 cursor-pointer shadow-md shadow-indigo-600/20">
+                    <i class="fa-solid fa-file-import"></i>
+                    <span>Bulk Import</span>
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event)">
+                </label>
+                <button onclick="exportToExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 shadow-md shadow-emerald-600/20">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span class="hidden sm:inline">Export Excel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <!-- Stat Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="bg-slate-800/80 backdrop-blur border border-slate-700/60 p-5 rounded-xl flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Sites Server</p>
+                    <h3 id="statTotalSites" class="text-2xl font-bold text-white mt-1">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xl border border-indigo-500/20">
+                    <i class="fa-solid fa-server"></i>
+                </div>
+            </div>
+            
+            <div class="bg-slate-800/80 backdrop-blur border border-slate-700/60 p-5 rounded-xl flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Kab/Kota</p>
+                    <h3 id="statTotalKab" class="text-2xl font-bold text-emerald-400 mt-1">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl border border-emerald-500/20">
+                    <i class="fa-solid fa-city"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-800/80 backdrop-blur border border-slate-700/60 p-5 rounded-xl flex items-center justify-between shadow-sm">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Status Node.js Backend</p>
+                    <h3 class="text-sm font-semibold text-emerald-400 mt-2 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="syncText">Connected to Node.js PC Server</span>
+                    </h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-xl border border-purple-500/20">
+                    <i class="fa-solid fa-network-wired"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls Bar -->
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
+            <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <div class="relative flex-grow md:flex-grow-0 w-full sm:w-72">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="searchInput" placeholder="Cari Site ID, Name, Kab..." oninput="handleSearch()" class="w-full pl-9 pr-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-400">
+                    <span>Tampilkan</span>
+                    <select id="pageSizeSelect" onchange="changePageSize()" class="bg-slate-900 border border-slate-700 text-white rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <span>baris</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 w-full md:w-auto justify-end">
+                <button onclick="fetchSitesFromServer()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 border border-slate-600">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>Refresh Data</span>
+                </button>
+                <button onclick="openAddModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2 shadow-md shadow-indigo-600/20">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Tambah Site Manual</span>
+                </button>
+               <!-- <button onclick="confirmClearAll()" class="px-3 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-sm font-medium rounded-lg transition duration-200 flex items-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span class="hidden sm:inline">Hapus Semua</span>
+                </button> -->
+            </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="bg-slate-800 border border-slate-700 rounded-xl shadow-lg overflow-hidden flex flex-col">
+            <div class="overflow-x-auto relative min-h-[400px]">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-slate-900/90 text-slate-300 uppercase tracking-wider font-semibold border-b border-slate-700 sticky top-0 z-30">
+                        <tr>
+                            <th class="p-3 bg-slate-900 border-r border-slate-700/50 text-center w-12 sticky-col-1">#</th>
+                            <th class="p-3 bg-slate-900 border-r border-slate-700/50 min-w-[120px] sticky-col-1">Site ID</th>
+                            <th class="p-3 bg-slate-900 border-r border-slate-700/50 min-w-[160px] sticky-col-2">Site Name</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[140px]">Kab/Kota</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">Base</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[130px]">Kecamatan</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[130px]">Desa</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Lat NMS</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Long NMS</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Lat OSS</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Long OSS</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">Tipe Power</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[130px]">Type Battery</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">LTE Band</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[100px]">LTE BW</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">Tipe BBU</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">Tipe RRU</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Kapasitas UL</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Kapasitas DL</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">Tipe Tower</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[110px]">Tinggi Antenna</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[130px]">Tipe Antenna</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[135px]">Vendor Transmisi</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[100px]">POI</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[120px]">SK</th>
+                            <th class="p-3 border-r border-slate-700/50 min-w-[130px]">KONTAK SK</th>
+                            <th class="p-3 text-center min-w-[100px] sticky right-0 bg-slate-900 z-30">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-700/50 text-slate-300"></tbody>
+                </table>
+            </div>
+
+            <!-- Table Footer -->
+            <div class="bg-slate-900 p-4 border-t border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-xs text-slate-400">
+                    Menampilkan <span id="pageStart" class="font-semibold text-white">0</span> hingga <span id="pageEnd" class="font-semibold text-white">0</span> dari <span id="totalRecords" class="font-semibold text-white">0</span> data site
+                </div>
+                <div class="flex items-center space-x-2" id="paginationControls"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal View Detail (Preview Site / Mata) -->
+    <div id="viewModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-slate-900 px-6 py-4 border-b border-slate-700 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-eye text-indigo-400"></i>
+                    <span>Detail Informasi Site: <span id="viewSiteIdTitle" class="text-indigo-400 font-mono"></span></span>
+                </h3>
+                <button onclick="closeViewModal()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+
+            <div class="overflow-y-auto p-6 space-y-6 flex-grow" id="viewModalBody">
+                <!-- Data Detail Disusun Secara Dynamic lewat JS -->
+            </div>
+
+            <div class="bg-slate-900 px-6 py-4 border-t border-slate-700 flex justify-end">
+                <button onclick="closeViewModal()" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium rounded-xl transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Form (Tambah / Edit Site) -->
+    <div id="siteModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-slate-900 px-6 py-4 border-b border-slate-700 flex items-center justify-between">
+                <h3 id="modalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-indigo-400"></i>
+                    <span>Tambah Data Site Baru</span>
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+
+            <form id="siteForm" onsubmit="saveSite(event)" class="overflow-y-auto p-6 space-y-6 flex-grow">
+                <input type="hidden" id="editSiteIdKey">
+
+                <!-- Identitas Site -->
+                <div>
+                    <h4 class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-3 pb-1 border-b border-slate-700/60">Identitas Site</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                        <div><label class="block text-xs font-medium text-slate-300 mb-1">Site ID *</label><input type="text" id="field_site_id" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs font-medium text-slate-300 mb-1">SITE NAME *</label><input type="text" id="field_site_name" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs font-medium text-slate-300 mb-1">Kab/Kota</label><input type="text" id="field_kab_kota" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                    </div>
+                </div>
+
+                <!-- Lokasi & Koordinat -->
+                <div>
+                    <h4 class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-3 pb-1 border-b border-slate-700/60">Lokasi & Koordinat</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div><label class="block text-xs text-slate-300 mb-1">Base</label><input type="text" id="field_base" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Kecamatan</label><input type="text" id="field_kecamatan" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Desa</label><input type="text" id="field_desa" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Lat NMS</label><input type="text" id="field_lat_nms" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Long NMS</label><input type="text" id="field_long_nms" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Lat OSS</label><input type="text" id="field_lat_oss" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Long OSS</label><input type="text" id="field_long_oss" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                    </div>
+                </div>
+
+                <!-- Hardware & Network -->
+                <div>
+                    <h4 class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-3 pb-1 border-b border-slate-700/60">Hardware & Kapasitas Network</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div><label class="block text-xs text-slate-300 mb-1">Tipe Power</label><input type="text" id="field_tipe_power" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Type Battery</label><input type="text" id="field_type_battery" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">LTE Band</label><input type="text" id="field_lte_band" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">LTE BW</label><input type="text" id="field_lte_bw" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Tipe BBU</label><input type="text" id="field_tipe_bbu" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Tipe RRU</label><input type="text" id="field_tipe_rru" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Kapasitas UL</label><input type="text" id="field_kapasitas_ul" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Kapasitas DL</label><input type="text" id="field_kapasitas_dl" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                    </div>
+                </div>
+
+                <!-- Tower & Transmisi -->
+                <div>
+                    <h4 class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-3 pb-1 border-b border-slate-700/60">Tower, Transmisi & Dokumen SK</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                        <div><label class="block text-xs text-slate-300 mb-1">Tipe Tower</label><input type="text" id="field_tipe_tower" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Tinggi Antenna</label><input type="text" id="field_tinggi_antenna" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Tipe Antenna</label><input type="text" id="field_tipe_antenna" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">Vendor Transmisi</label><input type="text" id="field_vendor_transmisi" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">POI</label><input type="text" id="field_poi" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">SK</label><input type="text" id="field_sk" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                        <div><label class="block text-xs text-slate-300 mb-1">KONTAK SK</label><input type="text" id="field_kontak_sk" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="pt-4 border-t border-slate-700 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal()" class="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium rounded-xl transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl shadow-lg shadow-indigo-600/30 transition">Simpan Data Site</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Server URL Configuration -->
+    <div id="serverModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-network-wired text-indigo-400"></i>
+                <span>Pengaturan URL Server Node.js</span>
+            </h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                Jika aplikasi berjalan terpisah dari backend (seperti di preview browser), masukkan URL dasar server Node.js PC Server Anda.
+            </p>
+            <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Base Server URL</label>
+                <input type="text" id="serverUrlInput" placeholder="http://localhost:3000" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeServerConfigModal()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded-lg font-medium">Batal</button>
+                <button onclick="saveServerUrlConfig()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded-lg font-medium">Simpan & Sync</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center space-x-3">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-xl"></i>
+        <div id="toastMessage" class="text-sm font-medium">Notifikasi</div>
+    </div>
+
+    <!-- Client JS Fetch REST API with Standalone Fallback -->
+    <script>
+        const COLUMN_KEYS = [
+            { key: 'site_id', label: 'Site ID' }, { key: 'site_name', label: 'SITE NAME' }, { key: 'kab_kota', label: 'Kab/Kota' },
+            { key: 'base', label: 'Base' }, { key: 'kecamatan', label: 'Kecamatan' }, { key: 'desa', label: 'Desa' },
+            { key: 'lat_nms', label: 'Lat NMS' }, { key: 'long_nms', label: 'Long NMS' }, { key: 'lat_oss', label: 'Lat OSS' },
+            { key: 'long_oss', label: 'Long OSS' }, { key: 'tipe_power', label: 'Tipe Power' }, { key: 'type_battery', label: 'Type Battery' },
+            { key: 'lte_band', label: 'LTE Band' }, { key: 'lte_bw', label: 'LTE BW' }, { key: 'tipe_bbu', label: 'Tipe BBU' },
+            { key: 'tipe_rru', label: 'Tipe RRU' }, { key: 'kapasitas_ul', label: 'Kapasitas UL' }, { key: 'kapasitas_dl', label: 'Kapasitas DL' },
+            { key: 'tipe_tower', label: 'Tipe Tower' }, { key: 'tinggi_antenna', label: 'Tinggi Antenna' }, { key: 'tipe_antenna', label: 'Tipe Antenna' },
+            { key: 'vendor_transmisi', label: 'Vendor Transmisi' }, { key: 'poi', label: 'POI' }, { key: 'sk', label: 'SK' }, { key: 'kontak_sk', label: 'KONTAK SK' }
+        ];
+
+        // Mendapatkan URL dasar Node.js Server
+       function getApiBaseUrl() {
+    // Direct ke prefix route folder /sitem di server utama
+    if (window.location.protocol.startsWith('http')) {
+        return window.location.origin + '/sitem';
+    }
+    return 'http://localhost:3000/sitem';
+}
+
+        window.allSitesData = [];
+        window.filteredData = [];
+        window.currentPage = 1;
+        window.pageSize = 25;
+        window.isUsingMockStorage = false;
+
+      // Mengembalikan array kosong jika server offline
+function getLocalMockData() {
+    return [];
+}
+
+// Tidak menyimpan apa-apa ke browser
+function saveLocalMockData(data) {
+    // Kosongkan agar tidak simpan ke localStorage lagi
+}
+
+        // Ambil Data dari Node.js REST API
+        async function fetchSitesFromServer() {
+            const baseUrl = getApiBaseUrl();
+            
+            // Set Timeout ke 5 detik agar koneksi LAN/Local tidak terputus terlalu cepat
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+            try {
+                const res = await fetch(`${baseUrl}/api/sites`, { 
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: { 'Accept': 'application/json' },
+                    signal: controller.signal 
+                });
+                clearTimeout(timeoutId);
+                
+                if (!res.ok) throw new Error('HTTP Status ' + res.status);
+                
+                const json = await res.json();
+                if (json.success) {
+                    window.allSitesData = json.data;
+                    window.isUsingMockStorage = false;
+                    applyFilterAndRender();
+                    updateStats();
+                    
+                    // Update Status Server Berhasil Terhubung (Hijau)
+                    const syncText = document.getElementById('syncText');
+                    if (syncText) {
+                        syncText.innerHTML = `Terhubung ke <span class="font-mono text-xs text-emerald-300">${baseUrl}</span>`;
+                        syncText.parentElement.firstElementChild.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+                    }
+                }
+            } catch (err) {
+                clearTimeout(timeoutId);
+                console.warn("Server Node.js belum merespon/Offline, beralih ke Mode Pratinjau Standalone:", err.message);
+                
+                // Fallback ke penyimpanan browser lokal jika server tidak aktif
+                window.isUsingMockStorage = true;
+                window.allSitesData = getLocalMockData();
+                applyFilterAndRender();
+                updateStats();
+                
+                // Status Server Standalone (Kuning)
+                const syncText = document.getElementById('syncText');
+                if (syncText) {
+                    syncText.innerHTML = `Mode Pratinjau Standalone (Local DB)`;
+                    syncText.parentElement.firstElementChild.className = "w-2.5 h-2.5 rounded-full bg-amber-500";
+                }
+            }
+        }
+
+        function applyFilterAndRender() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (query === '') {
+                window.filteredData = [...window.allSitesData];
+            } else {
+                window.filteredData = window.allSitesData.filter(item => {
+                    return (item.site_id && item.site_id.toString().toLowerCase().includes(query)) ||
+                           (item.site_name && item.site_name.toString().toLowerCase().includes(query)) ||
+                           (item.kab_kota && item.kab_kota.toString().toLowerCase().includes(query));
+                });
+            }
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            const total = window.filteredData.length;
+            document.getElementById('totalRecords').innerText = total;
+
+            if (total === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="27" class="text-center py-12 text-slate-500">
+                            <i class="fa-solid fa-server text-4xl mb-3 block text-indigo-400"></i>
+                            Tidak ada data site di Server. Silakan tambahkan data atau bulk upload file Excel.
+                        </td>
+                    </tr>`;
+                document.getElementById('pageStart').innerText = 0;
+                document.getElementById('pageEnd').innerText = 0;
+                document.getElementById('paginationControls').innerHTML = '';
+                return;
+            }
+
+            const totalPages = Math.ceil(total / window.pageSize);
+            if (window.currentPage > totalPages) window.currentPage = totalPages;
+            if (window.currentPage < 1) window.currentPage = 1;
+
+            const startIdx = (window.currentPage - 1) * window.pageSize;
+            const endIdx = Math.min(startIdx + window.pageSize, total);
+
+            document.getElementById('pageStart').innerText = startIdx + 1;
+            document.getElementById('pageEnd').innerText = endIdx;
+
+            const pageItems = window.filteredData.slice(startIdx, endIdx);
+
+            pageItems.forEach((site, index) => {
+                const rowNum = startIdx + index + 1;
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-700/40 transition duration-150 border-b border-slate-700/50";
+                
+                tr.innerHTML = `
+                    <td class="p-3 text-center text-slate-400 font-mono sticky-col-1 bg-slate-800 border-r border-slate-700/50">${rowNum}</td>
+                    <td class="p-3 font-semibold text-indigo-400 sticky-col-1 bg-slate-800 border-r border-slate-700/50">${escapeHtml(site.site_id || '-')}</td>
+                    <td class="p-3 font-medium text-white sticky-col-2 bg-slate-800 border-r border-slate-700/50">${escapeHtml(site.site_name || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.kab_kota || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.base || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.kecamatan || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.desa || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.lat_nms || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.long_nms || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.lat_oss || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.long_oss || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tipe_power || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.type_battery || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.lte_band || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.lte_bw || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tipe_bbu || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tipe_rru || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.kapasitas_ul || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.kapasitas_dl || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tipe_tower || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tinggi_antenna || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.tipe_antenna || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.vendor_transmisi || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.poi || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.sk || '-')}</td>
+                    <td class="p-3 border-r border-slate-700/50">${escapeHtml(site.kontak_sk || '-')}</td>
+                    <td class="p-3 text-center sticky right-0 bg-slate-800 shadow-md">
+                        <div class="flex items-center justify-center space-x-1">
+                            <button onclick="openViewModal('${escapeHtml(site.site_id)}')" class="p-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-slate-700 rounded" title="Preview / Lihat Detail"><i class="fa-solid fa-eye"></i></button>
+                            <button onclick="openEditModal('${escapeHtml(site.site_id)}')" class="p-1.5 text-indigo-400 hover:text-indigo-300 hover:bg-slate-700 rounded" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteSingleSite('${escapeHtml(site.site_id)}')" class="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-slate-700 rounded" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </td>`;
+                tbody.appendChild(tr);
+            });
+
+            renderPagination(totalPages);
+        }
+
+        function renderPagination(totalPages) {
+            const container = document.getElementById('paginationControls');
+            container.innerHTML = '';
+            if (totalPages <= 1) return;
+
+            const prevBtn = document.createElement('button');
+            prevBtn.className = `px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 ${window.currentPage === 1 ? 'bg-slate-800 text-slate-600' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+            prevBtn.innerHTML = `<i class="fa-solid fa-chevron-left"></i>`;
+            prevBtn.disabled = window.currentPage === 1;
+            prevBtn.onclick = () => { window.currentPage--; renderTable(); };
+            container.appendChild(prevBtn);
+
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= window.currentPage - 1 && i <= window.currentPage + 1)) {
+                    const pageBtn = document.createElement('button');
+                    pageBtn.className = `px-3 py-1.5 rounded-lg text-xs font-medium border ${i === window.currentPage ? 'bg-indigo-600 border-indigo-500 text-white font-bold' : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'}`;
+                    pageBtn.innerText = i;
+                    pageBtn.onclick = () => { window.currentPage = i; renderTable(); };
+                    container.appendChild(pageBtn);
+                }
+            }
+
+            const nextBtn = document.createElement('button');
+            nextBtn.className = `px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 ${window.currentPage === totalPages ? 'bg-slate-800 text-slate-600' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+            nextBtn.innerHTML = `<i class="fa-solid fa-chevron-right"></i>`;
+            nextBtn.disabled = window.currentPage === totalPages;
+            nextBtn.onclick = () => { window.currentPage++; renderTable(); };
+            container.appendChild(nextBtn);
+        }
+
+        function handleSearch() { window.currentPage = 1; applyFilterAndRender(); }
+        function changePageSize() { window.pageSize = parseInt(document.getElementById('pageSizeSelect').value); window.currentPage = 1; renderTable(); }
+
+        function updateStats() {
+            document.getElementById('statTotalSites').innerText = window.allSitesData.length.toLocaleString();
+            const kabSet = new Set();
+            window.allSitesData.forEach(item => { if (item.kab_kota) kabSet.add(item.kab_kota.trim()); });
+            document.getElementById('statTotalKab').innerText = kabSet.size.toLocaleString();
+        }
+
+        // Handling Upload Bulk Excel/CSV
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            showToast("Membaca file Excel...", "success");
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const jsonRows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
+
+                    const formattedData = jsonRows.map(row => {
+                        const newRow = {};
+                        COLUMN_KEYS.forEach(col => {
+                            const matchedHeader = Object.keys(row).find(h => h.trim().toLowerCase() === col.label.trim().toLowerCase());
+                            newRow[col.key] = matchedHeader ? String(row[matchedHeader]).trim() : "";
+                        });
+                        return newRow;
+                    }).filter(r => r.site_id !== "");
+
+                    if (window.isUsingMockStorage) {
+                        const current = getLocalMockData();
+                        const map = new Map();
+                        current.forEach(item => map.set(item.site_id, item));
+                        formattedData.forEach(item => map.set(item.site_id, item));
+                        const merged = Array.from(map.values());
+                        saveLocalMockData(merged);
+                        showToast(`Berhasil upload ${formattedData.length} site (Mode Pratinjau)`, "success");
+                        fetchSitesFromServer();
+                    } else {
+                        const baseUrl = getApiBaseUrl();
+                        const res = await fetch(`${baseUrl}/api/sites/bulk`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ sites: formattedData })
+                        });
+                        const json = await res.json();
+                        if (json.success) {
+                            showToast(json.message, "success");
+                            fetchSitesFromServer();
+                        } else {
+                            showToast(json.message, "error");
+                        }
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast("Gagal mengunggah file!", "error");
+                } finally {
+                    document.getElementById('excelFileInput').value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        async function saveSite(event) {
+            event.preventDefault();
+            const newSiteData = {};
+            COLUMN_KEYS.forEach(col => {
+                const el = document.getElementById(`field_${col.key}`);
+                newSiteData[col.key] = el ? el.value.trim() : '';
+            });
+
+            if (window.isUsingMockStorage) {
+                const current = getLocalMockData();
+                const idx = current.findIndex(s => s.site_id === newSiteData.site_id);
+                if (idx >= 0) current[idx] = newSiteData;
+                else current.unshift(newSiteData);
+                saveLocalMockData(current);
+                closeModal();
+                showToast("Data tersimpan (Mode Pratinjau)!", "success");
+                fetchSitesFromServer();
+            } else {
+                try {
+                    const baseUrl = getApiBaseUrl();
+                    const res = await fetch(`${baseUrl}/api/sites`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newSiteData)
+                    });
+                    const json = await res.json();
+                    if (json.success) {
+                        closeModal();
+                        showToast("Site berhasil disimpan di Server!", "success");
+                        fetchSitesFromServer();
+                    }
+                } catch (err) {
+                    showToast("Gagal menyimpan data ke Server!", "error");
+                }
+            }
+        }
+
+        async function deleteSingleSite(siteId) {
+            if (confirm(`Hapus Site ${siteId}?`)) {
+                if (window.isUsingMockStorage) {
+                    let current = getLocalMockData();
+                    current = current.filter(s => s.site_id !== siteId);
+                    saveLocalMockData(current);
+                    showToast(`Site ${siteId} dihapus.`, "success");
+                    fetchSitesFromServer();
+                } else {
+                    try {
+                        const baseUrl = getApiBaseUrl();
+                        const res = await fetch(`${baseUrl}/api/sites/${siteId}`, { method: 'DELETE' });
+                        const json = await res.json();
+                        if (json.success) {
+                            showToast(json.message, "success");
+                            fetchSitesFromServer();
+                        }
+                    } catch (err) {
+                        showToast("Gagal menghapus site!", "error");
+                    }
+                }
+            }
+        }
+
+        async function confirmClearAll() {
+            if (confirm("Hapus SELURUH DATABASE?")) {
+                if (window.isUsingMockStorage) {
+                    saveLocalMockData([]);
+                    showToast("Database dibersihkan.", "success");
+                    fetchSitesFromServer();
+                } else {
+                    try {
+                        const baseUrl = getApiBaseUrl();
+                        const res = await fetch(`${baseUrl}/api/sites`, { method: 'DELETE' });
+                        const json = await res.json();
+                        if (json.success) {
+                            showToast("Database Server dibersihkan.", "success");
+                            fetchSitesFromServer();
+                        }
+                    } catch (err) {
+                        showToast("Gagal membersihkan database server!", "error");
+                    }
+                }
+            }
+        }
+
+        function exportToExcel() {
+            if (window.allSitesData.length === 0) return showToast("Tidak ada data untuk di-export!", "error");
+            
+            const exportData = window.allSitesData.map(site => {
+                const row = {};
+                COLUMN_KEYS.forEach(col => {
+                    row[col.label] = site[col.key] || "";
+                });
+                return row;
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Site Database");
+
+            const timestamp = new Date().toISOString().slice(0, 10);
+            XLSX.writeFile(workbook, `Site_Management_Export_${timestamp}.xlsx`);
+            showToast("Export Excel berhasil diunduh!", "success");
+        }
+
+        function downloadTemplate() {
+            const sampleRow = {
+                'Site ID': 'JAK001',
+                'SITE NAME': 'JAKARTA_CENTRAL_01',
+                'Kab/Kota': 'Jakarta Pusat',
+                'Base': 'Gambir Base',
+                'Kecamatan': 'Gambir',
+                'Desa': 'Petojo Selatan',
+                'Lat NMS': '-6.175392',
+                'Long NMS': '106.827153',
+                'Lat OSS': '-6.175392',
+                'Long OSS': '106.827153',
+                'Tipe Power': 'PLN 3-Phase',
+                'Type Battery': 'Lithium 100Ah',
+                'LTE Band': 'B1, B3, B8',
+                'LTE BW': '20MHz',
+                'Tipe BBU': 'BBU5900',
+                'Tipe RRU': 'RRU5502',
+                'Kapasitas UL': '50 Mbps',
+                'Kapasitas DL': '150 Mbps',
+                'Tipe Tower': 'Monopole 30M',
+                'Tinggi Antenna': '28m',
+                'Tipe Antenna': 'Kathrein 6-Port',
+                'Vendor Transmisi': 'Ericsson Microwave',
+                'POI': 'POI_JAK_01',
+                'SK': 'SK-2024-001',
+                'KONTAK SK': '081234567890'
+            };
+
+            const worksheet = XLSX.utils.json_to_sheet([sampleRow]);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Template");
+
+            XLSX.writeFile(workbook, "Template_Import_Site_Management.xlsx");
+        }
+
+        function openServerConfigModal() {
+            document.getElementById('serverUrlInput').value = getApiBaseUrl();
+            document.getElementById('serverModal').classList.remove('hidden');
+        }
+
+        function closeServerConfigModal() {
+            document.getElementById('serverModal').classList.add('hidden');
+        }
+
+        function openViewModal(siteId) {
+            const site = window.allSitesData.find(s => String(s.site_id) === String(siteId));
+            if (!site) return;
+
+            document.getElementById('viewSiteIdTitle').innerText = site.site_id;
+            
+            const body = document.getElementById('viewModalBody');
+            body.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${COLUMN_KEYS.map(col => `
+                        <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/60">
+                            <span class="text-[11px] font-semibold text-indigo-400 uppercase tracking-wider block mb-1">${col.label}</span>
+                            <span class="text-sm text-slate-100 font-medium break-words">${escapeHtml(site[col.key] || '-')}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            document.getElementById('viewModal').classList.remove('hidden');
+        }
+
+        function closeViewModal() {
+            document.getElementById('viewModal').classList.add('hidden');
+        }
+
+      function saveServerUrlConfig() {
+    // Hapus settingan manual lama dari localStorage agar selalu menggunakan URL otomatis
+    localStorage.removeItem('SERVER_BASE_URL');
+    
+    closeServerConfigModal();
+    showToast("Base Server URL diset otomatis ke Server LAN!", "success");
+    fetchSitesFromServer();
+}
+
+        function openAddModal() {
+            document.getElementById('siteForm').reset();
+            document.getElementById('field_site_id').readOnly = false;
+            document.getElementById('siteModal').classList.remove('hidden');
+        }
+
+        function openEditModal(siteId) {
+            const site = window.allSitesData.find(s => String(s.site_id) === String(siteId));
+            if (!site) return;
+            COLUMN_KEYS.forEach(col => {
+                const el = document.getElementById(`field_${col.key}`);
+                if (el) el.value = site[col.key] || '';
+            });
+            document.getElementById('field_site_id').readOnly = true;
+            document.getElementById('siteModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('siteModal').classList.add('hidden'); }
+        function escapeHtml(str) { return typeof str !== 'string' ? str : str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+        function showToast(msg, type="success") {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        window.onload = fetchSitesFromServer;
+    </script>
+</body>
+</html>

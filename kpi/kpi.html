@@ -1,0 +1,2759 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Dashboard Monitoring Site Telekomunikasi</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (xlsx) CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Chart.js CDN & DataLabels Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .sticky-col {
+            position: sticky;
+            z-index: 10;
+        }
+        thead th.sticky-col {
+            z-index: 25;
+            background-color: #0f172a !important;
+        }
+        tbody td.sticky-col {
+            background-color: #ffffff;
+        }
+        tr:hover td.sticky-col {
+            background-color: #f8fafc;
+        }
+
+        .col-freeze-1 { left: 0px; min-width: 45px; }
+        .col-freeze-2 { left: 45px; min-width: 100px; }
+        .col-freeze-3 { left: 145px; min-width: 140px; }
+        .col-freeze-4 { left: 285px; min-width: 100px; }
+        .col-freeze-5 { left: 385px; min-width: 120px; }
+        .col-freeze-6 { left: 505px; min-width: 120px; }
+        .col-freeze-7 { left: 625px; min-width: 120px; }
+        .col-freeze-8 { left: 745px; min-width: 120px; }
+        .col-freeze-9 { left: 865px; min-width: 120px; box-shadow: 3px 0px 5px -2px rgba(0,0,0,0.15); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Header Navigation -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
+        <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-1.5 rounded-lg">
+                    <i data-lucide="server" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-none">Dashboard Monitoring KPI SLA</h1>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Sistem Availabilitas SLA Harian</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons & Controls Header -->
+            <div class="flex items-center space-x-2">
+                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-400 mr-1.5"></i>
+                    <select id="monthSelect" onchange="changeActiveMonth()" class="bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer pr-1">
+                    </select>
+                </div>
+
+                <button onclick="downloadExcelTemplate()" class="inline-flex items-center px-2.5 py-1.5 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 transition">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 mr-1 text-emerald-400"></i> Template Excel
+                </button>
+
+                <label class="inline-flex items-center px-2.5 py-1.5 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 cursor-pointer transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 mr-1 text-blue-400"></i> Upload Bulk
+                    <input type="file" id="bulkUploadInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleBulkUpload(event)">
+                </label>
+
+                <button onclick="openAddSiteModal()" class="inline-flex items-center px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-semibold text-white shadow-sm transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5 mr-1"></i> Tambah Site
+                </button>
+
+                <button onclick="openExportModal()" class="inline-flex items-center px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-semibold text-white shadow-sm transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5 mr-1"></i> Export Data
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 p-3 max-w-full mx-auto w-full flex flex-col space-y-2.5">
+
+        <!-- Top Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-7 gap-2">
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">Total Site Terpilih</p>
+                        <h3 id="statTotalSite" class="text-lg font-bold text-slate-800 mt-0.5">0</h3>
+                    </div>
+                    <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+                        <i data-lucide="tower-control" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 text-[9px] text-slate-400 font-medium">Monitoring Active</div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500" id="labelYesterdayCard">SLA Hari Kemarin</p>
+                        <h3 id="statYesterdaySla" class="text-lg font-bold text-blue-600 mt-0.5">0%</h3>
+                    </div>
+                    <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+                        <i data-lucide="clock" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center">
+                    <span id="statYesterdayVsBadge" class="text-[9px] font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-600">0.00% vs H-2</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">Avg SLA Periode</p>
+                        <h3 id="statAvgSla" class="text-lg font-bold text-slate-800 mt-0.5">0%</h3>
+                    </div>
+                    <div class="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center">
+                    <span id="statAvgSlaVsBadge" class="text-[9px] font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-600">0.00% vs Bln Lalu</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">SLA Battery Huawei</p>
+                        <h3 id="statHuaweiSla" class="text-lg font-bold text-sky-600 mt-0.5">0%</h3>
+                    </div>
+                    <div class="p-1.5 bg-sky-50 text-sky-600 rounded-lg">
+                        <i data-lucide="battery-charging" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center">
+                    <span id="statHuaweiVsBadge" class="text-[9px] font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-600">0.00% vs H-2</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">SLA Battery Green Rhino</p>
+                        <h3 id="statGrSla" class="text-lg font-bold text-emerald-600 mt-0.5">0%</h3>
+                    </div>
+                    <div class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                        <i data-lucide="battery-medium" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center">
+                    <span id="statGrVsBadge" class="text-[9px] font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-600">0.00% vs H-2</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">SLA Achieved (Range)</p>
+                        <h3 id="statAchieved" class="text-lg font-bold text-emerald-600 mt-0.5">0</h3>
+                    </div>
+                    <div class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center justify-between text-[9px]">
+                    <span class="text-emerald-600 font-medium">Target &ge; 95.5%</span>
+                    <span id="statMtdAchieved" class="font-bold text-slate-700 bg-emerald-50 px-1.5 py-0.5 rounded">MTD: 0</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-medium text-slate-500">SLA Not Achieved (Range)</p>
+                        <h3 id="statNotAchieved" class="text-lg font-bold text-rose-600 mt-0.5">0</h3>
+                    </div>
+                    <div class="p-1.5 bg-rose-50 text-rose-600 rounded-lg">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center justify-between text-[9px]">
+                    <span class="text-rose-600 font-medium">Under Threshold</span>
+                    <span id="statMtdNotAchieved" class="font-bold text-slate-700 bg-rose-50 px-1.5 py-0.5 rounded">MTD: 0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Master Global Filter Bar untuk Semua Grafik -->
+        <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center space-x-2">
+                <span class="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+                    <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                </span>
+                <div>
+                    <span class="text-xs font-bold text-slate-800">Filter Site Global Semua Grafik</span>
+                    <span class="text-[10px] text-slate-500 ml-1.5 hidden md:inline">• Paste daftar Site ID acak untuk menyaring seluruh grafik sekaligus</span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <div class="relative inline-block text-left w-56">
+                    <button id="globalMultiSelectBtn" type="button" onclick="toggleGlobalMultiSelectDropdown()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-left font-medium text-slate-700 flex items-center justify-between hover:bg-slate-100 focus:outline-none">
+                        <span id="globalMultiSelectLabel" class="truncate">Semua Site Terpilih</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 ml-1 text-slate-400"></i>
+                    </button>
+
+                    <div id="globalMultiSelectMenu" class="hidden absolute right-0 mt-1 w-80 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-3 space-y-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="globalSiteSearchInput" oninput="filterGlobalSiteListInDropdown()" onpaste="handleGlobalSiteSearchPaste(event)" placeholder="Cari / Paste daftar Site ID random..." class="w-full pl-8 pr-7 py-1.5 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <button type="button" onclick="clearGlobalSiteSearchInput()" title="Bersihkan & Reset Filter Global" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
+                        </div>
+
+                        <div class="flex items-center justify-between px-1 border-b border-slate-100 pb-1.5 text-xs">
+                            <label class="flex items-center space-x-2 font-semibold text-slate-700 cursor-pointer">
+                                <input type="checkbox" id="globalSelectAllSitesCb" onchange="toggleGlobalSelectAllSites(this)" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                <span id="globalSelectAllLabel">Pilih Semua</span>
+                            </label>
+                            <span id="globalSelectedSitesCount" class="text-[11px] text-slate-500">0 dipilih</span>
+                        </div>
+
+                        <div id="globalSiteCheckboxList" class="max-h-52 overflow-y-auto space-y-1 custom-scrollbar pr-1"></div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="resetGlobalSiteFilter()" class="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-100 rounded-lg text-[11px] font-medium text-slate-600 transition" title="Tampilkan Semua Site di Semua Grafik">
+                    Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Section Grafik Utama -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+            
+            <!-- Grafik 1: Performa SLA Rata-rata Harian -->
+            <div class="lg:col-span-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-xs text-slate-800 flex items-center">
+                            <i data-lucide="line-chart" class="w-3.5 h-3.5 mr-1.5 text-blue-600"></i>
+                            Grafik Performa SLA Rata-rata Harian - <span id="chartMonthTitle" class="ml-1 text-blue-600">Desember 2026</span>
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Rata-rata harian berdasarkan site & rentang tanggal (mendukung lintas bulan)</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="flex items-center space-x-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-[10px]">
+                            <span class="text-slate-400 font-semibold">Dari:</span>
+                            <select id="g1StartMonth" onchange="syncRangeMonthOptions('g1'); onFilterOrChartUpdate();" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                            <input type="number" id="g1StartDay" min="1" max="31" placeholder="1" onchange="onFilterOrChartUpdate()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                            <span class="text-slate-400 font-bold">-</span>
+                            <select id="g1EndMonth" onchange="onFilterOrChartUpdate()" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                            <input type="number" id="g1EndDay" min="1" max="31" placeholder="31" onchange="onFilterOrChartUpdate()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                        </div>
+
+                        <div class="relative inline-block text-left w-36">
+                            <button id="chartMultiSelectBtn" onclick="toggleMultiSelectDropdown()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-left font-medium text-slate-700 flex items-center justify-between hover:bg-slate-50 focus:outline-none">
+                                <span id="chartMultiSelectLabel" class="truncate">Semua Site Terpilih</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 ml-1 text-slate-400"></i>
+                            </button>
+
+                            <div id="chartMultiSelectMenu" class="hidden absolute right-0 mt-1 w-72 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-3 space-y-2">
+                                <div class="relative">
+                                    <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="text" id="chartSiteSearchInput" oninput="filterSiteListInDropdown()" onpaste="handleSiteSearchPaste(event)" placeholder="Cari / Paste daftar Site ID random..." class="w-full pl-8 pr-7 py-1.5 border border-slate-300 rounded-md text-xs focus:outline-none">
+                                    <button type="button" onclick="clearSiteSearchInput()" title="Bersihkan" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
+                                </div>
+
+                                <div class="flex items-center justify-between px-1 border-b border-slate-100 pb-1.5 text-xs">
+                                    <label class="flex items-center space-x-2 font-semibold text-slate-700 cursor-pointer">
+                                        <input type="checkbox" id="selectAllSitesCb" onchange="toggleSelectAllSites(this)" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                        <span id="selectAllLabel">Pilih Semua</span>
+                                    </label>
+                                    <span id="selectedSitesCount" class="text-[11px] text-slate-500">0 dipilih</span>
+                                </div>
+
+                                <div id="chartSiteCheckboxList" class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar pr-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative w-full h-36 mt-1">
+                    <canvas id="slaTrendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Grafik 2: Ringkasan Kategori Problem -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <h3 class="font-bold text-xs text-slate-800 flex items-center">
+                        <i data-lucide="pie-chart" class="w-3.5 h-3.5 mr-1.5 text-indigo-600"></i>
+                        Ringkasan Kategori Problem
+                    </h3>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Persentase & jumlah site berdasarkan kendala</p>
+                </div>
+
+                <div class="relative w-full h-36 flex items-center justify-center">
+                    <canvas id="problemCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section Grafik Tambahan -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+            
+            <!-- Grafik 3: Range Availability Harian -->
+            <div class="lg:col-span-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col space-y-1.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <div>
+                        <h3 class="font-bold text-xs text-slate-800 flex items-center">
+                            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 mr-1.5 text-emerald-600"></i>
+                            Range Availability Harian (Jumlah Site per Tier SLA)
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Distribusi site per tier SLA (0%, 1-30%, 31-50%, 51-80%, 80-95%, 95-100%)</p>
+                    </div>
+                    <div class="flex items-center space-x-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-[10px]">
+                        <span class="text-slate-400 font-semibold">Dari:</span>
+                        <select id="g2StartMonth" onchange="syncRangeMonthOptions('g2'); renderRangeAvailabilityChart();" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g2StartDay" min="1" max="31" placeholder="1" onchange="renderRangeAvailabilityChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                        <span class="text-slate-400 font-bold">-</span>
+                        <select id="g2EndMonth" onchange="renderRangeAvailabilityChart()" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g2EndDay" min="1" max="31" placeholder="31" onchange="renderRangeAvailabilityChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                    </div>
+                </div>
+                <div class="relative w-full h-36">
+                    <canvas id="rangeAvailabilityChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Grafik 4: Perbandingan Battery Huawei vs Green Rhino -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col space-y-1.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <div>
+                        <h3 class="font-bold text-xs text-slate-800 flex items-center">
+                            <i data-lucide="battery-charging" class="w-3.5 h-3.5 mr-1.5 text-sky-600"></i>
+                            Perbandingan SLA Harian Battery (Huawei vs Green Rhino)
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Tren harian tipe baterai Huawei vs Green Rhino</p>
+                    </div>
+                    <div class="flex items-center space-x-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-[10px]">
+                        <span class="text-slate-400 font-semibold">Dari:</span>
+                        <select id="g3StartMonth" onchange="syncRangeMonthOptions('g3'); renderBatteryCompareChart();" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g3StartDay" min="1" max="31" placeholder="1" onchange="renderBatteryCompareChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                        <span class="text-slate-400 font-bold">-</span>
+                        <select id="g3EndMonth" onchange="renderBatteryCompareChart()" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g3EndDay" min="1" max="31" placeholder="31" onchange="renderBatteryCompareChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                    </div>
+                </div>
+                <div class="relative w-full h-32">
+                    <canvas id="batteryCompareChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Grafik 5: Uptime POI -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col space-y-1.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <div>
+                        <h3 class="font-bold text-xs text-slate-800 flex items-center">
+                            <i data-lucide="shield-alert" class="w-3.5 h-3.5 mr-1.5 text-rose-600"></i>
+                            Grafik Uptime POI
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Monitoring POI: YENMANU, GHOYUI, KABUENA, PARAY</p>
+                    </div>
+                    <div class="flex items-center space-x-1 bg-slate-50 border border-slate-200 rounded-lg p-1 text-[10px]">
+                        <span class="text-slate-400 font-semibold">Dari:</span>
+                        <select id="g4StartMonth" onchange="syncRangeMonthOptions('g4'); renderSpecial4SitesChart();" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g4StartDay" min="1" max="31" placeholder="1" onchange="renderSpecial4SitesChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                        <span class="text-slate-400 font-bold">-</span>
+                        <select id="g4EndMonth" onchange="renderSpecial4SitesChart()" class="bg-white border border-slate-200 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none"></select>
+                        <input type="number" id="g4EndDay" min="1" max="31" placeholder="31" onchange="renderSpecial4SitesChart()" class="w-8 px-1 py-0.5 border border-slate-200 rounded text-center bg-white">
+                    </div>
+                </div>
+                <div class="relative w-full h-32">
+                    <canvas id="special4SitesChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- WIDGET OPERATIONAL SLA SUMMARY -->
+        <div class="bg-slate-900 text-white rounded-xl p-3 border border-slate-800 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                
+                <!-- KOLOM 1: OPERATIONAL SLA HIGHLIGHTS -->
+                <div class="space-y-1 border-b md:border-b-0 md:border-r border-slate-800 pb-2 md:pb-0 md:pr-3">
+                    <h4 class="font-extrabold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                        <span>📈</span> OPERATIONAL SLA HIGHLIGHTS
+                    </h4>
+                    <div class="flex justify-between items-center text-[11px] pt-0.5">
+                        <span class="text-slate-400">MTD Availability:</span>
+                        <div class="flex items-center space-x-1.5">
+                            <span id="sumMtdAvgVal" class="font-bold text-white">-</span>
+                            <span id="sumMtdBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">-</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-slate-400">MTD Achieved / Not:</span>
+                        <div class="flex items-center space-x-1">
+                            <span id="sumMtdAchVal" class="font-bold text-emerald-400">0</span>
+                            <span class="text-slate-500">/</span>
+                            <span id="sumMtdNotAchVal" class="font-bold text-rose-400">0</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-slate-400">SLA Hari Kemarin:</span>
+                        <div class="flex items-center space-x-1.5">
+                            <span id="sumSlaYesterdayVal" class="font-bold text-white">-</span>
+                            <span id="sumSlaYesterdayBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">-</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-slate-400">SLA Battery Huawei:</span>
+                        <div class="flex items-center space-x-1.5">
+                            <span id="sumBatteryHwVal" class="font-bold text-sky-400">-</span>
+                            <span id="sumBatteryHwBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">-</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="text-slate-400">SLA Battery Green Rhino:</span>
+                        <div class="flex items-center space-x-1.5">
+                            <span id="sumBatteryGrVal" class="font-bold text-emerald-400">-</span>
+                            <span id="sumBatteryGrBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KOLOM 2: SLA PERFORMANCE BREAKDOWN -->
+                <div class="space-y-1 border-b md:border-b-0 md:border-r border-slate-800 pb-2 md:pb-0 md:pr-3">
+                    <h4 class="font-extrabold text-blue-400 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                        <span>📊</span> SLA BREAKDOWN (<span id="sumTotalSiteCount">0</span> SITE)
+                    </h4>
+                    <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                        <div class="flex items-center justify-between">• SLA 0 (Down): <b id="sumTier0" class="text-rose-400 font-bold">0 Site</b></div>
+                        <div class="flex items-center justify-between">• SLA 51-80%: <b id="sumTier51" class="text-amber-300 font-bold">0 Site</b></div>
+                        <div class="flex items-center justify-between">• SLA 1-30%: <b id="sumTier1" class="text-slate-300 font-bold">0 Site</b></div>
+                        <div class="flex items-center justify-between">• SLA 81-95%: <b id="sumTier81" class="text-cyan-300 font-bold">0 Site</b></div>
+                        <div class="flex items-center justify-between">• SLA 31-50%: <b id="sumTier31" class="text-yellow-300 font-bold">0 Site</b></div>
+                        <div class="flex items-center justify-between">• SLA ≥95% (Good): <b id="sumTier95" class="text-emerald-400 font-bold">0 Site</b></div>
+                    </div>
+                </div>
+
+                <!-- KOLOM 3: PROBLEM CATEGORY SUMMARY -->
+                <div class="space-y-1">
+                    <h4 class="font-extrabold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                        <span>🚨</span> KATEGORI PROBLEM SITE
+                    </h4>
+                    <div id="sumProblemCategoryList" class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Filter & Search Bar Tabel -->
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-2.5 items-center justify-between">
+            <div class="relative w-full md:w-80">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari Site ID, Site Name, Type Battery, Opsel..." class="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+
+            <div class="flex flex-wrap md:flex-nowrap items-center gap-2 w-full md:w-auto">
+                <select id="filterProblemcategory" onchange="renderTable()" class="border border-slate-300 rounded-lg text-xs px-2.5 py-1.5 bg-white text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="ALL">Semua Problem Category</option>
+                    <option value="power">POWER</option>
+                    <option value="bts">BTS </option>
+                    <option value="transmisi">TRANSMISI </option>
+                    <option value="impact longsor">Impact Longsor </option>
+                    <option value="stolen">STOLEN</option>
+                    <option value="other">OTHER</option>
+                </select>
+
+                <select id="filterSla" onchange="renderTable()" class="border border-slate-300 rounded-lg text-xs px-2.5 py-1.5 bg-white text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="ALL">Semua SLA Status</option>
+                    <option value="Achieved">Achieved (>=95.5%)</option>
+                    <option value="Not Achieved">Not Achieved (&lt;95.5%)</option>
+                </select>
+
+                <select id="filterProblem" onchange="renderTable()" class="border border-slate-300 rounded-lg text-xs px-2.5 py-1.5 bg-white text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="ALL">Semua Status Problem</option>
+                    <option value="Open">Open</option>
+                    <option value="Close">Close</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Data Table Container -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="overflow-x-auto custom-scrollbar max-h-[500px]">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-slate-900 text-slate-200 uppercase font-semibold sticky top-0 z-30 shadow-sm">
+                        <tr id="tableHeader">
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200">
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs text-slate-500">
+                <span>Menampilkan <strong id="visibleRowsCount" class="text-slate-800">0</strong> dari <strong id="totalRowsCount" class="text-slate-800">0</strong> Site</span>
+                <span class="flex items-center"><i data-lucide="hard-drive" class="w-3.5 h-3.5 inline mr-1 text-emerald-500"></i> Server Local PC (Bulan <strong id="activeMonthLabel" class="ml-1 text-slate-700">Desember 2026</strong>).</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Form -->
+    <div id="siteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex justify-between items-center border-b border-slate-800">
+                <h3 id="modalTitle" class="font-bold text-base flex items-center">
+                    <i data-lucide="edit-3" class="w-5 h-5 mr-2 text-blue-400"></i> Form Edit Data Site
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <form id="siteForm" onsubmit="saveModalData(event)" class="p-6 overflow-y-auto space-y-6 custom-scrollbar">
+                <input type="hidden" id="editRowId">
+
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-3 border-b border-slate-200 pb-1">1. Informasi Metadata Site</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Site ID</label>
+                            <input type="text" id="modal_site_id" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Site Name</label>
+                            <input type="text" id="modal_site_name" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Opsel</label>
+                            <input type="text" id="modal_opsel" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Konsorsium</label>
+                            <input type="text" id="modal_konsorsium" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Provinsi</label>
+                            <input type="text" id="modal_provinsi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kab/Kota</label>
+                            <input type="text" id="modal_kabkota" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kecamatan</label>
+                            <input type="text" id="modal_kecamatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Type Battery</label>
+                            <select id="modal_type_battery" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 font-medium">
+                                <option value="Huawei">Huawei</option>
+                                <option value="Green Rhino">Green Rhino</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 id="modalDailyHeader" class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-3 border-b border-slate-200 pb-1">2. Performa Harian</h4>
+                    <div id="modalDailyContainer" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-3 border-b border-slate-200 pb-1">3. Problem & Action Plan Detail</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kategori Problem</label>
+                            <input type="text" id="modal_kategori_problem" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kategori Sub Problem</label>
+                            <input type="text" id="modal_kategori_sub_problem" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Problem Status</label>
+                            <select id="modal_problem_status" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 font-bold">
+                                <option value="Close" class="text-emerald-600">Close</option>
+                                <option value="Open" class="text-rose-600">Open</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">RCA (Root Cause Analysis)</label>
+                            <textarea id="modal_rca" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Summ. Problem Kategori</label>
+                            <input type="text" id="modal_summ_problem_kategori" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Summ. Sub Problem Kategori</label>
+                            <input type="text" id="modal_summ_sub_problem_kategori" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Problem Detail</label>
+                            <input type="text" id="modal_problem_detail" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Plan Action</label>
+                            <textarea id="modal_plan_action" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-4 border-t border-slate-200">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold shadow-md transition">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Export Custom Range -->
+    <div id="exportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex justify-between items-center border-b border-slate-800">
+                <h3 class="font-bold text-sm flex items-center">
+                    <i data-lucide="download" class="w-4 h-4 mr-2 text-emerald-400"></i> Export Data KPI Availability Custom Range
+                </h3>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-xs">
+                <p class="text-slate-600 leading-relaxed">
+                    Pilih rentang bulan &amp; tanggal (tersedia dari <strong>Januari 2026</strong> s/d <strong>Desember 2027</strong>). Kolom harian, nilai <strong>AVERAGE</strong>, dan <strong>SLA STATUS</strong> pada file Excel akan dihitung otomatis sesuai rentang yang dipilih.
+                </p>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Dari Bulan</label>
+                            <select id="expStartMonth" onchange="updateExportRangePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Dari Tanggal</label>
+                            <input type="number" id="expStartDay" min="1" max="31" placeholder="1" oninput="updateExportRangePreview()" onchange="updateExportRangePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Sampai Bulan</label>
+                            <select id="expEndMonth" onchange="updateExportRangePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Sampai Tanggal</label>
+                            <input type="number" id="expEndDay" min="1" max="31" placeholder="31" oninput="updateExportRangePreview()" onchange="updateExportRangePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2 text-[11px]">
+                    <span class="text-emerald-900 font-medium" id="expRangeSummaryText">Rentang aktif: Semua hari pada bulan terpilih</span>
+                    <button type="button" onclick="resetExportRangeInputs()" class="text-emerald-700 hover:underline font-semibold">Reset</button>
+                </div>
+
+                <div class="space-y-2 pt-1">
+                    <label class="flex items-center space-x-2 cursor-pointer font-medium text-slate-700">
+                        <input type="checkbox" id="expOnlyFilteredRows" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                        <span>Gunakan filter tabel aktif saat ini (<strong id="expFilteredCountLabel">0</strong> site)</span>
+                    </label>
+                    <label class="flex items-center space-x-2 cursor-pointer font-medium text-slate-700">
+                        <input type="checkbox" id="expIncludeDetailCols" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                        <span>Sertakan kolom detail problem &amp; plan action</span>
+                    </label>
+                </div>
+
+                <div class="flex justify-end space-x-2.5 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="closeExportModal()" class="px-4 py-2 border border-slate-300 rounded-lg font-medium text-slate-700 hover:bg-slate-100 transition">Batal</button>
+                    <button type="button" id="btnExecuteExport" onclick="executeCustomRangeExport()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-semibold shadow-sm transition inline-flex items-center">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 mr-1.5"></i> Download Excel (.xlsx)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        Chart.register(ChartDataLabels);
+
+        const SERVER_URL = window.location.protocol.startsWith('http') 
+            ? window.location.origin + '/kpi' 
+            : 'http://localhost:3000/kpi';
+
+        const SLA_THRESHOLD = 95.5;
+        let slaChartInstance = null;
+        let problemCategoryChartInstance = null;
+        let rangeAvailabilityChartInstance = null;
+        let batteryCompareChartInstance = null;
+        let special4SitesChartInstance = null;
+
+        let selectedChartSiteIds = [];
+        let selectedGlobalSiteIds = [];
+        let isGlobalFilterActive = false;
+        let extraMonthsCache = new Map();
+
+        function generateMonthList() {
+            const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const years = [2026, 2027];
+            const list = [];
+
+            years.forEach(yr => {
+                const yrShort = String(yr).slice(-2);
+                monthNames.forEach((mName, idx) => {
+                    const days = new Date(yr, idx + 1, 0).getDate();
+                    list.push({ code: `${monthCodes[idx]}-${yrShort}`, shortCode: monthCodes[idx], name: `${mName} ${yr}`, days: days, year: yr, monthIdx: idx });
+                });
+            });
+            return list;
+        }
+
+        const availableMonths = generateMonthList();
+
+        function getCurrentMonthCode() {
+            const today = new Date();
+            const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const code = `${monthCodes[today.getMonth()]}-${String(today.getFullYear()).slice(-2)}`;
+            return availableMonths.some(m => m.code === code) ? code : availableMonths[0].code;
+        }
+
+        let currentMonthCode = getCurrentMonthCode();
+        let dateColumns = [];
+        let fixedHeaders = [];
+        let siteData = [];
+        let previousMonthData = [];
+
+        function getMonthInfo(code) {
+            return availableMonths.find(m => m.code === code) || availableMonths[0];
+        }
+
+        function getPrevMonthInfo(code = currentMonthCode) {
+            const idx = availableMonths.findIndex(m => m.code === code);
+            return idx > 0 ? availableMonths[idx - 1] : null;
+        }
+
+        function getMonthsBetweenCodes(startCode, endCode) {
+            let startIdx = availableMonths.findIndex(m => m.code === startCode);
+            let endIdx = availableMonths.findIndex(m => m.code === endCode);
+
+            if (startIdx === -1) startIdx = availableMonths.findIndex(m => m.code === currentMonthCode);
+            if (endIdx === -1) endIdx = startIdx;
+
+            if (startIdx === -1) return [getMonthInfo(currentMonthCode)];
+
+            if (startIdx > endIdx) {
+                const tmp = startIdx;
+                startIdx = endIdx;
+                endIdx = tmp;
+            }
+
+            return availableMonths.slice(startIdx, endIdx + 1);
+        }
+
+        function populateRangeMonthDropdowns(prefix, forceToActiveMonth = false) {
+            const startSel = document.getElementById(`${prefix}StartMonth`);
+            const endSel = document.getElementById(`${prefix}EndMonth`);
+            const startDayEl = document.getElementById(`${prefix}StartDay`);
+            const endDayEl = document.getElementById(`${prefix}EndDay`);
+            if (!startSel || !endSel) return;
+
+            const prevStartVal = startSel.value;
+            const prevEndVal = endSel.value;
+
+            const optionsHtml = availableMonths.map(m => `<option value="${m.code}">${m.code}</option>`).join('');
+
+            startSel.innerHTML = optionsHtml;
+            endSel.innerHTML = optionsHtml;
+
+            const defaultStart = (!forceToActiveMonth && availableMonths.some(m => m.code === prevStartVal))
+                ? prevStartVal
+                : currentMonthCode;
+            const defaultEnd = (!forceToActiveMonth && availableMonths.some(m => m.code === prevEndVal))
+                ? prevEndVal
+                : currentMonthCode;
+
+            startSel.value = defaultStart;
+            endSel.value = defaultEnd;
+
+            if (forceToActiveMonth) {
+                if (startDayEl) startDayEl.value = '';
+                if (endDayEl) endDayEl.value = '';
+            }
+
+            syncRangeMonthOptions(prefix, false);
+        }
+
+        function syncRangeMonthOptions(prefix, triggerUpdate = false) {
+            const startSel = document.getElementById(`${prefix}StartMonth`);
+            const endSel = document.getElementById(`${prefix}EndMonth`);
+            if (!startSel || !endSel) return;
+
+            const startIdx = availableMonths.findIndex(m => m.code === startSel.value);
+            const validEndMonths = startIdx >= 0 ? availableMonths.slice(startIdx) : availableMonths;
+
+            const currentEndVal = endSel.value;
+            endSel.innerHTML = validEndMonths.map(m => `<option value="${m.code}">${m.code}</option>`).join('');
+            endSel.value = validEndMonths.some(m => m.code === currentEndVal)
+                ? currentEndVal
+                : validEndMonths[validEndMonths.length - 1].code;
+
+            ensureMonthsLoadedForAllCharts().then(() => {
+                if (triggerUpdate) {
+                    if (prefix === 'g1') onFilterOrChartUpdate();
+                    else if (prefix === 'g2') renderRangeAvailabilityChart();
+                    else if (prefix === 'g3') renderBatteryCompareChart();
+                    else if (prefix === 'g4') renderSpecial4SitesChart();
+                }
+            });
+        }
+
+        function refreshAllRangeMonthDropdowns(forceToActiveMonth = false) {
+            ['g1', 'g2', 'g3', 'g4'].forEach(prefix => populateRangeMonthDropdowns(prefix, forceToActiveMonth));
+        }
+
+        function getActiveChartMonthsUnion() {
+            const unionMap = new Map();
+            ['g1', 'g2', 'g3', 'g4'].forEach(prefix => {
+                const sCode = document.getElementById(`${prefix}StartMonth`)?.value || currentMonthCode;
+                const eCode = document.getElementById(`${prefix}EndMonth`)?.value || currentMonthCode;
+                getMonthsBetweenCodes(sCode, eCode).forEach(m => unionMap.set(m.code, m));
+            });
+            return Array.from(unionMap.values());
+        }
+
+        async function ensureMonthsLoadedForAllCharts() {
+            const neededMonths = getActiveChartMonthsUnion().filter(m => m.code !== currentMonthCode);
+            const toFetch = neededMonths.filter(m => !extraMonthsCache.has(m.code));
+
+            if (toFetch.length === 0) return false;
+
+            await Promise.all(toFetch.map(async (mInfo) => {
+                const currentIdx = availableMonths.findIndex(am => am.code === currentMonthCode);
+                if (currentIdx > 0 && availableMonths[currentIdx - 1].code === mInfo.code && Array.isArray(previousMonthData) && previousMonthData.length > 0) {
+                    extraMonthsCache.set(mInfo.code, previousMonthData);
+                    return;
+                }
+
+                try {
+                    const res = await fetch(`${SERVER_URL}/api/sites/${mInfo.code}`);
+                    if (res.ok) {
+                        const json = await res.json();
+                        extraMonthsCache.set(mInfo.code, Array.isArray(json) ? json : []);
+                    } else {
+                        extraMonthsCache.set(mInfo.code, []);
+                    }
+                } catch (e) {
+                    extraMonthsCache.set(mInfo.code, []);
+                }
+            }));
+
+            return true;
+        }
+
+        function getCombinedCrossMonthRows(sourceRows = null, extraMonthRowsMap = null) {
+            const baseRows = sourceRows || getGlobalChartSourceData();
+            const mapToUse = extraMonthRowsMap || extraMonthsCache;
+
+            return baseRows.map(currRow => {
+                const sidKey = String(currRow.site_id || '').trim();
+                const mergedDaily = {};
+
+                if (mapToUse instanceof Map) {
+                    mapToUse.forEach((monthList) => {
+                        const matched = monthList.find(mRow => String(mRow.site_id || '').trim() === sidKey);
+                        if (matched && matched.daily) {
+                            Object.assign(mergedDaily, matched.daily);
+                        }
+                    });
+                }
+
+                if (currRow.daily) {
+                    Object.assign(mergedDaily, currRow.daily);
+                }
+
+                return {
+                    ...currRow,
+                    daily: mergedDaily
+                };
+            });
+        }
+
+        function getCrossMonthFilteredCols(startMonthId, startDayId, endMonthId, endDayId) {
+            const activeInfo = getMonthInfo(currentMonthCode);
+
+            const startMonthCode = document.getElementById(startMonthId)?.value || currentMonthCode;
+            const endMonthCode = document.getElementById(endMonthId)?.value || currentMonthCode;
+
+            const startDayVal = parseInt(document.getElementById(startDayId)?.value);
+            const endDayVal = parseInt(document.getElementById(endDayId)?.value);
+
+            const monthsSequence = getMonthsBetweenCodes(startMonthCode, endMonthCode);
+
+            const candidateCols = [];
+            monthsSequence.forEach(mInfo => {
+                const colsInMonth = (mInfo.code === currentMonthCode && dateColumns.length > 0)
+                    ? dateColumns
+                    : Array.from({ length: mInfo.days }, (_, i) => `${i + 1}-${mInfo.code}`);
+
+                colsInMonth.forEach((colKey, idx) => {
+                    const dayNum = idx + 1;
+                    let include = true;
+
+                    if (mInfo.code === startMonthCode && !isNaN(startDayVal) && startDayVal >= 1 && dayNum < startDayVal) {
+                        include = false;
+                    }
+                    if (mInfo.code === endMonthCode && !isNaN(endDayVal) && endDayVal >= 1 && dayNum > endDayVal) {
+                        include = false;
+                    }
+
+                    if (include) {
+                        candidateCols.push({
+                            key: colKey,
+                            monthCode: mInfo.code,
+                            shortMonth: mInfo.code,
+                            day: dayNum,
+                            shortLabel: `${dayNum} ${mInfo.code}`
+                        });
+                    }
+                });
+            });
+
+            if (candidateCols.length === 0) {
+                return dateColumns.map((colKey, idx) => ({
+                    key: colKey,
+                    monthCode: currentMonthCode,
+                    shortMonth: activeInfo.code,
+                    day: idx + 1,
+                    shortLabel: `${idx + 1} ${activeInfo.code}`
+                }));
+            }
+
+            return candidateCols;
+        }
+
+        function getGlobalChartSourceData() {
+            if (!isGlobalFilterActive) return siteData;
+            return siteData.filter(s => selectedGlobalSiteIds.includes(s.site_id));
+        }
+
+        function getPreviousMonthDateCols() {
+            const prevInfo = getPrevMonthInfo(currentMonthCode);
+            if (!prevInfo) return [];
+            return Array.from({ length: prevInfo.days }, (_, i) => `${i + 1}-${prevInfo.code}`);
+        }
+
+        function getPrevMonthBaselineForRow(siteId, filterFn = null, offsetFromEnd = 0) {
+            const prevCols = getPreviousMonthDateCols();
+            if (!Array.isArray(previousMonthData) || previousMonthData.length === 0 || prevCols.length === 0) {
+                return { avg: 0, label: 'H-2', tierCounts: { t0: 0, t1_30: 0, t31_50: 0, t51_80: 0, t80_95: 0, t95_100: 0 } };
+            }
+
+            const matchingRows = previousMonthData.filter(s => {
+                const idMatch = siteId ? s.site_id === siteId : true;
+                if (!idMatch) return false;
+                if (typeof filterFn === 'function') return filterFn(s);
+                return true;
+            });
+
+            if (matchingRows.length === 0) {
+                return { avg: 0, label: 'H-2', tierCounts: { t0: 0, t1_30: 0, t31_50: 0, t51_80: 0, t80_95: 0, t95_100: 0 } };
+            }
+
+            let lastFilledIdx = -1;
+            for (let i = prevCols.length - 1; i >= 0; i--) {
+                const colKey = prevCols[i];
+                const hasVal = matchingRows.some(r => !isNaN(parseFloat(r.daily ? r.daily[colKey] : NaN)));
+                if (hasVal) {
+                    lastFilledIdx = i;
+                    break;
+                }
+            }
+
+            if (lastFilledIdx === -1) lastFilledIdx = prevCols.length - 1;
+            const targetPrevIdx = Math.max(0, lastFilledIdx - offsetFromEnd);
+            const targetKey = prevCols[targetPrevIdx];
+
+            let sum = 0, count = 0;
+            let t0 = 0, t1_30 = 0, t31_50 = 0, t51_80 = 0, t80_95 = 0, t95_100 = 0;
+
+            matchingRows.forEach(r => {
+                const val = parseFloat(r.daily ? r.daily[targetKey] : NaN);
+                if (!isNaN(val)) {
+                    sum += val;
+                    count++;
+                }
+                if (isNaN(val) || val === 0) t0++;
+                else if (val > 0 && val <= 30) t1_30++;
+                else if (val > 30 && val <= 50) t31_50++;
+                else if (val > 50 && val <= 80) t51_80++;
+                else if (val > 80 && val < 95.5) t80_95++;
+                else if (val >= 95.5) t95_100++;
+            });
+
+            return {
+                avg: count > 0 ? (sum / count) : 0,
+                label: getFormattedH2Label(prevCols, targetPrevIdx),
+                tierCounts: { t0, t1_30, t31_50, t51_80, t80_95, t95_100 }
+            };
+        }
+
+        function getTargetIndexForMonth(targetCols, combinedRows = null) {
+            if (!targetCols || targetCols.length === 0) return 0;
+
+            const colKeys = targetCols.map(c => (typeof c === 'string' ? c : c.key));
+            const today = new Date();
+            const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const activeMonthCode = currentMonthCode.split('-')[0];
+            const activeYearCode = '20' + currentMonthCode.split('-')[1];
+
+            const isCurrentMonth = (parseInt(activeYearCode) === today.getFullYear()) && (monthCodes[today.getMonth()] === activeMonthCode);
+            const hasPrevMonthInRange = colKeys.some(k => !k.endsWith(`-${currentMonthCode}`));
+
+            if (isCurrentMonth && !hasPrevMonthInRange) {
+                const yesterdayDay = today.getDate() - 1;
+                let targetIdx = colKeys.findIndex(col => parseInt(col.split('-')[0]) === yesterdayDay);
+
+                if (targetIdx === -1) {
+                    targetIdx = colKeys.length - 1;
+                    for (let i = colKeys.length - 1; i >= 0; i--) {
+                        if (parseInt(colKeys[i].split('-')[0]) <= yesterdayDay) {
+                            targetIdx = i;
+                            break;
+                        }
+                    }
+                }
+                return Math.max(0, targetIdx);
+            }
+
+            if (Array.isArray(combinedRows) && combinedRows.length > 0) {
+                for (let i = colKeys.length - 1; i >= 0; i--) {
+                    const key = colKeys[i];
+                    const hasAnyValue = combinedRows.some(r => !isNaN(parseFloat(r.daily ? r.daily[key] : NaN)));
+                    if (hasAnyValue) return i;
+                }
+            }
+
+            return Math.max(0, colKeys.length - 1);
+        }
+
+        function getFormattedH2Label(targetCols, prevIdx) {
+            const item = targetCols && targetCols[prevIdx];
+            const rawKey = typeof item === 'string' ? item : (item && item.key ? item.key : '');
+            if (rawKey) {
+                const parts = rawKey.split('-');
+                const dayStr = parts[0].padStart(2, '0');
+                const monthStr = parts[1] || '';
+                return `${dayStr} ${monthStr}`;
+            }
+            return 'H-2';
+        }
+
+        function updateDateColumnsConfig(forceRangeToActiveMonth = false) {
+            const monthInfo = availableMonths.find(m => m.code === currentMonthCode) || availableMonths[0];
+            dateColumns = Array.from({ length: monthInfo.days }, (_, i) => `${i + 1}-${monthInfo.code}`);
+
+            fixedHeaders = [
+                'NO', 'SITE ID', 'SITE NAME', 'OPSEL', 'KONSORSIUM', 'PROVINSI', 'KAB/KOTA', 'KECAMATAN', 'TYPE BATTERY',
+                ...dateColumns,
+                'AVERAGE', 'SLA STATUS',
+                'KATEGORI PROBLEM', 'KATEGORI SUB PROBLEM', 'RCA', 'PROBLEM STATUS',
+                'SUMM. PROBLEM KATEGORI', 'SUMM. SUB PROBLEM KATEGORI', 'PROBLEM DETAIL', 'PLAN ACTION', 'AKSI'
+            ];
+
+            document.getElementById('activeMonthLabel').innerText = monthInfo.name;
+            document.getElementById('chartMonthTitle').innerText = monthInfo.name;
+            refreshAllRangeMonthDropdowns(forceRangeToActiveMonth);
+        }
+
+        function initMonthSelector() {
+            const select = document.getElementById('monthSelect');
+            select.innerHTML = availableMonths.map(m => `<option value="${m.code}">${m.name}</option>`).join('');
+            select.value = currentMonthCode;
+        }
+
+        function changeActiveMonth() {
+            currentMonthCode = document.getElementById('monthSelect').value;
+            extraMonthsCache.clear();
+            selectedChartSiteIds = [];
+            selectedGlobalSiteIds = [];
+            isGlobalFilterActive = false;
+            updateDateColumnsConfig(true);
+            renderHeader();
+            fetchDataFromLocalServer();
+        }
+
+        function fetchDataFromLocalServer() {
+            fetch(`${SERVER_URL}/api/sites/${currentMonthCode}`)
+                .then(res => res.json())
+                .then(data => {
+                    siteData = Array.isArray(data) ? data : [];
+                    
+                    const currentIdx = availableMonths.findIndex(m => m.code === currentMonthCode);
+                    if (currentIdx > 0) {
+                        const prevMonthCode = availableMonths[currentIdx - 1].code;
+                        fetch(`${SERVER_URL}/api/sites/${prevMonthCode}`)
+                            .then(r => r.json())
+                            .then(pData => {
+                                previousMonthData = Array.isArray(pData) ? pData : [];
+                                extraMonthsCache.set(prevMonthCode, previousMonthData);
+                                renderTable();
+                            })
+                            .catch(() => { previousMonthData = []; renderTable(); });
+                    } else {
+                        previousMonthData = [];
+                        renderTable();
+                    }
+                })
+                .catch(err => {
+                    console.error("Gagal terhubung ke Local Server PC:", err);
+                    siteData = [];
+                    previousMonthData = [];
+                    renderTable();
+                });
+        }
+
+        function saveToLocalServer() {
+            fetch(`${SERVER_URL}/api/sites/${currentMonthCode}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(siteData)
+            })
+            .then(res => res.json())
+            .then(result => {
+                if (result.success) {
+                    renderTable();
+                } else {
+                    alert("Gagal menyimpan ke Server: " + result.error);
+                }
+            })
+            .catch(err => alert("Gagal terhubung ke Server PC: " + err.message));
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initMonthSelector();
+            updateDateColumnsConfig(false);
+            renderHeader();
+            fetchDataFromLocalServer();
+            lucide.createIcons();
+
+            document.addEventListener('click', (e) => {
+                const container = document.getElementById('chartMultiSelectMenu');
+                const btn = document.getElementById('chartMultiSelectBtn');
+                if (container && btn && !container.contains(e.target) && !btn.contains(e.target)) {
+                    container.classList.add('hidden');
+                }
+
+                const gContainer = document.getElementById('globalMultiSelectMenu');
+                const gBtn = document.getElementById('globalMultiSelectBtn');
+                if (gContainer && gBtn && !gContainer.contains(e.target) && !gBtn.contains(e.target)) {
+                    gContainer.classList.add('hidden');
+                }
+            });
+        });
+
+        function renderHeader() {
+            const tr = document.getElementById('tableHeader');
+            tr.innerHTML = fixedHeaders.map((h, idx) => {
+                let extraClasses = "px-3 py-3 border-b border-slate-700 whitespace-nowrap text-xs font-semibold ";
+                if (idx < 9) {
+                    extraClasses += `sticky-col col-freeze-${idx+1} border-r border-slate-800 `;
+                    if (idx === 8) extraClasses += `border-r-2 border-slate-600 `;
+                } else if (h === 'AVERAGE') {
+                    extraClasses += "bg-slate-800 text-blue-300 text-center ";
+                } else if (h === 'SLA STATUS') {
+                    extraClasses += "bg-slate-800 text-emerald-300 text-center ";
+                } else if (h === 'AKSI') {
+                    extraClasses += "text-center ";
+                } else {
+                    extraClasses += "text-slate-300 ";
+                }
+                return `<th class="${extraClasses}">${h}</th>`;
+            }).join('');
+        }
+
+        function calculateRowAverage(dailyObj, customCols = null) {
+            const rawCols = customCols || dateColumns;
+            const keys = rawCols.map(c => (typeof c === 'string' ? c : c.key));
+            const vals = keys.map(d => parseFloat(dailyObj[d])).filter(v => !isNaN(v));
+            if(vals.length === 0) return 0;
+            return (vals.reduce((a, b) => a + b, 0) / vals.length);
+        }
+
+        function getFilteredData() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const filterSla = document.getElementById('filterSla').value;
+            const filterProblem = document.getElementById('filterProblem').value.toLowerCase();
+            const filterCategory = (document.getElementById('filterProblemcategory')?.value || 'ALL').toLowerCase();
+
+            return siteData.filter(row => {
+                const avg = calculateRowAverage(row.daily || {});
+                const slaStatus = avg >= SLA_THRESHOLD ? 'Achieved' : 'Not Achieved';
+
+                const matchesSearch = (row.site_id || '').toLowerCase().includes(search) ||
+                                      (row.site_name || '').toLowerCase().includes(search) ||
+                                      (row.type_battery || '').toLowerCase().includes(search) ||
+                                      (row.opsel || '').toLowerCase().includes(search) ||
+                                      (row.provinsi || '').toLowerCase().includes(search);
+
+                const matchesSla = (filterSla === 'ALL') || (slaStatus === filterSla);
+                const rawProblemStatus = (row.problem_status || '').trim().toLowerCase();
+                let matchesProblem = false;
+
+                if (filterProblem === 'all') matchesProblem = true;
+                else if (filterProblem === 'open') matchesProblem = (rawProblemStatus === 'open');
+                else if (filterProblem === 'close') matchesProblem = (rawProblemStatus === 'close' || rawProblemStatus === '-' || rawProblemStatus === '');
+
+                const rowCategory = (row.kategori_problem || '').toLowerCase();
+                const rowSubCategory = (row.kategori_sub_problem || '').toLowerCase();
+                let matchesCategory = false;
+
+                if (filterCategory === 'all') {
+                    matchesCategory = true;
+                } else {
+                    matchesCategory = rowCategory.includes(filterCategory) || rowSubCategory.includes(filterCategory);
+                }
+
+                return matchesSearch && matchesSla && matchesProblem && matchesCategory;
+            });
+        }
+
+        function renderAllChartsFromGlobalFilter() {
+            const globalSource = getGlobalChartSourceData();
+            onFilterOrChartUpdate();
+            renderProblemCategoryChart(globalSource);
+            renderRangeAvailabilityChart();
+            renderBatteryCompareChart();
+            renderSpecial4SitesChart();
+
+            ensureMonthsLoadedForAllCharts().then(fetchedNew => {
+                if (fetchedNew) {
+                    onFilterOrChartUpdate();
+                    renderRangeAvailabilityChart();
+                    renderBatteryCompareChart();
+                    renderSpecial4SitesChart();
+                }
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const filtered = getFilteredData();
+            tbody.innerHTML = '';
+
+            filtered.forEach((row, index) => {
+                const avg = calculateRowAverage(row.daily || {});
+                const isAchieved = avg >= SLA_THRESHOLD;
+                const slaBadge = isAchieved 
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">Achieved</span>` 
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300">Not Achieved</span>`;
+
+                const isAvgBelow95 = avg < 95;
+                const avgFormatted = `<span class="${isAvgBelow95 ? 'text-rose-600 font-bold' : 'text-slate-800 font-semibold'}">${avg.toFixed(2)}%</span>`;
+
+                const isStatusOpen = (row.problem_status || '').toLowerCase() === 'open';
+                const statusBadge = isStatusOpen
+                    ? `<span class="px-2 py-1 rounded text-xs font-bold text-rose-600 bg-rose-50 uppercase tracking-wide">OPEN</span>`
+                    : `<span class="px-2 py-1 rounded text-xs font-semibold text-emerald-600 uppercase tracking-wide">${row.problem_status || 'CLOSE'}</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-200 text-slate-700";
+
+                let html = `
+                    <td class="px-3 py-2 text-center font-medium sticky-col col-freeze-1 border-r border-slate-100">${index + 1}</td>
+                    <td class="px-3 py-2 font-bold text-blue-600 sticky-col col-freeze-2 border-r border-slate-100">${row.site_id || ''}</td>
+                    <td class="px-3 py-2 font-semibold text-slate-800 sticky-col col-freeze-3 border-r border-slate-100">${row.site_name || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-4 border-r border-slate-100">${row.opsel || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-5 border-r border-slate-100">${row.konsorsium || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-6 border-r border-slate-100">${row.provinsi || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-7 border-r border-slate-100">${row.kabkota || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-8 border-r border-slate-100 font-medium">${row.kecamatan || ''}</td>
+                    <td class="px-3 py-2 sticky-col col-freeze-9 border-r-2 border-slate-300 font-bold text-emerald-600">${row.type_battery || 'Green Rhino'}</td>
+                `;
+
+                dateColumns.forEach(dateCol => {
+                    const val = (row.daily && row.daily[dateCol] !== undefined) ? row.daily[dateCol] : '';
+                    const valNum = parseFloat(val);
+                    const cellColor = (!isNaN(valNum) && valNum < 95) ? 'text-rose-600 font-semibold bg-rose-50/50' : '';
+                    html += `<td class="px-3 py-2 text-center ${cellColor}">${val}</td>`;
+                });
+
+                html += `
+                    <td class="px-3 py-2 text-center bg-slate-100/70 font-semibold">${avgFormatted}</td>
+                    <td class="px-3 py-2 text-center bg-slate-100/70">${slaBadge}</td>
+                    <td class="px-3 py-2">${row.kategori_problem || ''}</td>
+                    <td class="px-3 py-2">${row.kategori_sub_problem || ''}</td>
+                    <td class="px-3 py-2">${row.rca || ''}</td>
+                    <td class="px-3 py-2 text-center">${statusBadge}</td>
+                    <td class="px-3 py-2">${row.summ_problem_kategori || ''}</td>
+                    <td class="px-3 py-2">${row.summ_sub_problem_kategori || ''}</td>
+                    <td class="px-3 py-2">${row.problem_detail || ''}</td>
+                    <td class="px-3 py-2">${row.plan_action || ''}</td>
+                    <td class="px-3 py-2 text-center">
+                        <div class="flex items-center justify-center space-x-1">
+                            <button onclick="openEditModal(${row.id})" class="p-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition" title="Edit Site">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteRow(${row.id})" class="p-1.5 text-rose-600 hover:bg-rose-100 rounded-lg transition" title="Hapus Site">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('visibleRowsCount').innerText = filtered.length;
+            document.getElementById('totalRowsCount').innerText = siteData.length;
+            
+            initGlobalSiteMultiSelect();
+            initChartSiteMultiSelect();
+            renderAllChartsFromGlobalFilter();
+
+            lucide.createIcons();
+        }
+
+        function syncSummaryWidget() {
+            const sumMtdAvgVal = document.getElementById('sumMtdAvgVal');
+            const sumMtdBadge = document.getElementById('sumMtdBadge');
+            const sumMtdAchVal = document.getElementById('sumMtdAchVal');
+            const sumMtdNotAchVal = document.getElementById('sumMtdNotAchVal');
+            const sumSlaYesterdayVal = document.getElementById('sumSlaYesterdayVal');
+            const sumSlaYesterdayBadge = document.getElementById('sumSlaYesterdayBadge');
+
+            const sumBatteryHwVal = document.getElementById('sumBatteryHwVal');
+            const sumBatteryHwBadge = document.getElementById('sumBatteryHwBadge');
+            const sumBatteryGrVal = document.getElementById('sumBatteryGrVal');
+            const sumBatteryGrBadge = document.getElementById('sumBatteryGrBadge');
+
+            const sumTotalSiteCount = document.getElementById('sumTotalSiteCount');
+
+            const avgSlaEl = document.getElementById('statAvgSla');
+            const avgSlaBadgeEl = document.getElementById('statAvgSlaVsBadge');
+            if (sumMtdAvgVal) sumMtdAvgVal.innerText = avgSlaEl ? avgSlaEl.innerText : '-';
+            if (sumMtdBadge && avgSlaBadgeEl) {
+                sumMtdBadge.className = avgSlaBadgeEl.className;
+                sumMtdBadge.innerText = avgSlaBadgeEl.innerText;
+            }
+
+            const mtdAchEl = document.getElementById('statMtdAchieved');
+            const mtdNotAchEl = document.getElementById('statMtdNotAchieved');
+            if (sumMtdAchVal && mtdAchEl) sumMtdAchVal.innerText = mtdAchEl.innerText.replace('MTD:', '').trim();
+            if (sumMtdNotAchVal && mtdNotAchEl) sumMtdNotAchVal.innerText = mtdNotAchEl.innerText.replace('MTD:', '').trim();
+
+            const yestSlaEl = document.getElementById('statYesterdaySla');
+            const yestSlaBadgeEl = document.getElementById('statYesterdayVsBadge');
+            if (sumSlaYesterdayVal) sumSlaYesterdayVal.innerText = yestSlaEl ? yestSlaEl.innerText : '-';
+            if (sumSlaYesterdayBadge && yestSlaBadgeEl) {
+                sumSlaYesterdayBadge.className = yestSlaBadgeEl.className;
+                sumSlaYesterdayBadge.innerText = yestSlaBadgeEl.innerText;
+            }
+
+            const hwValEl = document.getElementById('statHuaweiSla');
+            const hwBadgeEl = document.getElementById('statHuaweiVsBadge');
+            if (sumBatteryHwVal) sumBatteryHwVal.innerText = hwValEl ? hwValEl.innerText : '-';
+            if (sumBatteryHwBadge && hwBadgeEl) {
+                sumBatteryHwBadge.className = hwBadgeEl.className;
+                sumBatteryHwBadge.innerText = hwBadgeEl.innerText;
+            }
+
+            const grValEl = document.getElementById('statGrSla');
+            const grBadgeEl = document.getElementById('statGrVsBadge');
+            if (sumBatteryGrVal) sumBatteryGrVal.innerText = grValEl ? grValEl.innerText : '-';
+            if (sumBatteryGrBadge && grBadgeEl) {
+                sumBatteryGrBadge.className = grBadgeEl.className;
+                sumBatteryGrBadge.innerText = grBadgeEl.innerText;
+            }
+
+            if (sumTotalSiteCount) sumTotalSiteCount.innerText = document.getElementById('statTotalSite')?.innerText || '0';
+        }
+
+        function onFilterOrChartUpdate() {
+            renderTrendChart();
+            updateStatsCards();
+            syncSummaryWidget();
+        }
+
+        function renderTrendChart() {
+            const ctx = document.getElementById('slaTrendChart').getContext('2d');
+            const targetCols = getCrossMonthFilteredCols('g1StartMonth', 'g1StartDay', 'g1EndMonth', 'g1EndDay');
+            const isCrossMonth = targetCols.some(c => c.monthCode !== currentMonthCode);
+            const labels = targetCols.map(c => isCrossMonth ? c.shortLabel : String(c.day));
+
+            const globalSource = getGlobalChartSourceData();
+            const combinedPool = getCombinedCrossMonthRows(globalSource);
+            const targetDataList = combinedPool.filter(s => selectedChartSiteIds.includes(s.site_id));
+
+            const dailyAverages = targetCols.map(colObj => {
+                if (targetDataList.length === 0) return 0;
+                let sum = 0, count = 0;
+                targetDataList.forEach(row => {
+                    const val = parseFloat(row.daily ? row.daily[colObj.key] : NaN);
+                    if (!isNaN(val)) { sum += val; count++; }
+                });
+                return count > 0 ? parseFloat((sum / count).toFixed(2)) : 0;
+            });
+
+            const targetIdx = getTargetIndexForMonth(targetCols, targetDataList);
+
+            if (slaChartInstance) slaChartInstance.destroy();
+
+            slaChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Rata-rata SLA (%)',
+                            data: dailyAverages,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 4,
+                            datalabels: {
+                                align: 'top',
+                                font: { size: 10, weight: 'bold' },
+                                display: (context) => context.dataIndex === targetIdx,
+                                formatter: (val) => val + '%'
+                            }
+                        },
+                        {
+                            label: 'Target (95.5%)',
+                            data: Array(targetCols.length).fill(SLA_THRESHOLD),
+                            borderColor: '#ef4444',
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            fill: false,
+                            pointRadius: 0,
+                            datalabels: { display: false }
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0, max: 130 } }
+                }
+            });
+        }
+
+        function renderProblemCategoryChart(filteredData) {
+            const ctx = document.getElementById('problemCategoryChart').getContext('2d');
+            const sourceData = filteredData || getGlobalChartSourceData();
+            const categoryCounts = {};
+            const totalSites = sourceData.length;
+
+            sourceData.forEach(row => {
+                let cat = (row.kategori_problem || 'None').trim();
+                if (!cat || cat === '-') cat = 'None';
+                categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+            });
+
+            const rawLabels = Object.keys(categoryCounts);
+            const dataValues = Object.values(categoryCounts);
+
+            const formattedLabels = rawLabels.map((cat, idx) => {
+                const count = dataValues[idx];
+                const pct = totalSites > 0 ? ((count / totalSites) * 100).toFixed(1) : 0;
+                return `${cat.toUpperCase()}: ${count} site (${pct}%)`;
+            });
+
+            const sumCatList = document.getElementById('sumProblemCategoryList');
+            if (sumCatList) {
+                sumCatList.innerHTML = rawLabels.map((cat, idx) => {
+                    const count = dataValues[idx];
+                    const pct = totalSites > 0 ? ((count / totalSites) * 100).toFixed(1) : 0;
+                    return `<div>• ${cat.toUpperCase()}: <b class="text-slate-100 font-bold">${count} (${pct}%)</b></div>`;
+                }).join('');
+            }
+
+            if (problemCategoryChartInstance) problemCategoryChartInstance.destroy();
+
+            problemCategoryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: formattedLabels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'],
+                        datalabels: {
+                            color: '#fff',
+                            font: { size: 10, weight: 'bold' },
+                            formatter: (v) => v > 0 ? v : ''
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function updateStatsCards() {
+            const globalSource = getGlobalChartSourceData();
+            const combinedPool = getCombinedCrossMonthRows(globalSource);
+            const filteredSites = combinedPool.filter(s => selectedChartSiteIds.includes(s.site_id));
+            const total = filteredSites.length;
+            document.getElementById('statTotalSite').innerText = total;
+
+            const targetCols = getCrossMonthFilteredCols('g1StartMonth', 'g1StartDay', 'g1EndMonth', 'g1EndDay');
+            const colKeys = targetCols.map(c => c.key);
+            const targetYesterdayIdx = getTargetIndexForMonth(targetCols, filteredSites);
+            const prevIdx = Math.max(0, targetYesterdayIdx - 1);
+            const formattedH2Label = getFormattedH2Label(targetCols, prevIdx);
+
+            const today = new Date();
+            const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const isCurrentMonth = (('20' + currentMonthCode.split('-')[1]) == today.getFullYear()) && (monthCodes[today.getMonth()] === currentMonthCode.split('-')[0]);
+            const isCrossRange = targetCols.some(c => c.monthCode !== currentMonthCode);
+
+            document.getElementById('labelYesterdayCard').innerText = (isCurrentMonth && !isCrossRange)
+                ? "SLA Hari Kemarin"
+                : `SLA Puncak Rentang (${targetCols[targetYesterdayIdx] ? targetCols[targetYesterdayIdx].shortLabel : currentMonthCode})`;
+
+            if (total === 0) {
+                document.getElementById('statAvgSla').innerText = '0%';
+                document.getElementById('statYesterdaySla').innerText = '0%';
+                document.getElementById('statHuaweiSla').innerText = '0%';
+                document.getElementById('statGrSla').innerText = '0%';
+                document.getElementById('statAchieved').innerText = '0';
+                document.getElementById('statNotAchieved').innerText = '0';
+                document.getElementById('statMtdAchieved').innerText = 'MTD: 0';
+                document.getElementById('statMtdNotAchieved').innerText = 'MTD: 0';
+
+                formatVsBadge('statYesterdayVsBadge', 0, `vs ${formattedH2Label}`);
+                formatVsBadge('statAvgSlaVsBadge', 0, 'vs Bln Lalu');
+                formatVsBadge('statHuaweiVsBadge', 0, `vs ${formattedH2Label}`);
+                formatVsBadge('statGrVsBadge', 0, `vs ${formattedH2Label}`);
+                return;
+            }
+
+            let sumAvg = 0, achievedCount = 0, mtdAchievedCount = 0, huaweiSum = 0, huaweiCount = 0, grSum = 0, grCount = 0;
+            let sumYesterday = 0, countYesterday = 0;
+            let sumH2 = 0, countH2 = 0;
+
+            let huaweiYesterdaySum = 0, huaweiYesterdayCount = 0;
+            let huaweiH2Sum = 0, huaweiH2Count = 0;
+            let grYesterdaySum = 0, grYesterdayCount = 0;
+            let grH2Sum = 0, grH2Count = 0;
+
+            const crossesPrevMonth = targetYesterdayIdx === 0;
+            const yesterdayKey = colKeys[targetYesterdayIdx];
+            const h2Key = colKeys[prevIdx];
+
+            const prevMonthAllBaseline = crossesPrevMonth
+                ? getPrevMonthBaselineForRow(null, r => selectedChartSiteIds.includes(r.site_id), 0)
+                : null;
+            const prevMonthHwBaseline = crossesPrevMonth
+                ? getPrevMonthBaselineForRow(null, r => selectedChartSiteIds.includes(r.site_id) && String(r.type_battery || '').trim().toLowerCase().includes('huawei'), 0)
+                : null;
+            const prevMonthGrBaseline = crossesPrevMonth
+                ? getPrevMonthBaselineForRow(null, r => selectedChartSiteIds.includes(r.site_id) && (String(r.type_battery || '').trim().toLowerCase().includes('green') || String(r.type_battery || '').trim().toLowerCase().includes('rhino') || String(r.type_battery || '').trim().toLowerCase() === 'gr'), 0)
+                : null;
+
+            const resolvedH2Label = crossesPrevMonth && prevMonthAllBaseline && prevMonthAllBaseline.label !== 'H-2'
+                ? prevMonthAllBaseline.label
+                : formattedH2Label;
+
+            filteredSites.forEach(row => {
+                const dailyData = row.daily || {};
+
+                const avg = calculateRowAverage(dailyData, targetCols);
+                sumAvg += avg;
+                if (avg >= SLA_THRESHOLD) achievedCount++;
+
+                const mtdAvg = calculateRowAverage(dailyData, dateColumns);
+                if (mtdAvg >= SLA_THRESHOLD) mtdAchievedCount++;
+
+                const batType = (row.type_battery || '').trim().toLowerCase();
+                const isHuawei = batType.includes('huawei');
+                const isGR = batType.includes('green') || batType.includes('rhino') || batType === 'gr';
+
+                if (isHuawei) { huaweiSum += avg; huaweiCount++; }
+                else if (isGR) { grSum += avg; grCount++; }
+
+                let valYest = dailyData[yesterdayKey];
+                let numYest = parseFloat(valYest);
+
+                if (isNaN(numYest)) {
+                    const filled = colKeys.filter(k => !isNaN(parseFloat(dailyData[k])));
+                    if (filled.length > 0) numYest = parseFloat(dailyData[filled[filled.length - 1]]);
+                }
+
+                if (!isNaN(numYest)) {
+                    sumYesterday += numYest;
+                    countYesterday++;
+                    if (isHuawei) { huaweiYesterdaySum += numYest; huaweiYesterdayCount++; }
+                    if (isGR) { grYesterdaySum += numYest; grYesterdayCount++; }
+                }
+
+                if (!crossesPrevMonth) {
+                    let valH2 = dailyData[h2Key];
+                    let numH2 = parseFloat(valH2);
+
+                    if (isNaN(numH2)) {
+                        const filled = colKeys.filter(k => !isNaN(parseFloat(dailyData[k])));
+                        if (filled.length > 1) numH2 = parseFloat(dailyData[filled[filled.length - 2]]);
+                    }
+
+                    if (!isNaN(numH2)) {
+                        sumH2 += numH2;
+                        countH2++;
+                        if (isHuawei) { huaweiH2Sum += numH2; huaweiH2Count++; }
+                        if (isGR) { grH2Sum += numH2; grH2Count++; }
+                    }
+                }
+            });
+
+            const avgYest = countYesterday > 0 ? (sumYesterday / countYesterday) : 0;
+            const avgH2 = crossesPrevMonth
+                ? (prevMonthAllBaseline ? prevMonthAllBaseline.avg : 0)
+                : (countH2 > 0 ? (sumH2 / countH2) : 0);
+            const diffYest = avgYest - avgH2;
+
+            document.getElementById('statYesterdaySla').innerText = `${avgYest.toFixed(2)}%`;
+            formatVsBadge('statYesterdayVsBadge', diffYest, `vs ${resolvedH2Label}`);
+
+            const currentAvgSla = (sumAvg / total);
+            let prevAvgSla = 0;
+
+            const prevFiltered = previousMonthData.filter(s => selectedChartSiteIds.includes(s.site_id));
+            if (prevFiltered.length > 0) {
+                let pSum = 0;
+                prevFiltered.forEach(pRow => {
+                    const vals = Object.values(pRow.daily || {}).map(v => parseFloat(v)).filter(v => !isNaN(v));
+                    if (vals.length > 0) pSum += (vals.reduce((a,b)=>a+b,0) / vals.length);
+                });
+                prevAvgSla = pSum / prevFiltered.length;
+            }
+
+            const diffAvgBln = currentAvgSla - prevAvgSla;
+            document.getElementById('statAvgSla').innerText = `${currentAvgSla.toFixed(2)}%`;
+            formatVsBadge('statAvgSlaVsBadge', diffAvgBln, prevAvgSla > 0 ? `vs Bln Lalu (${prevAvgSla.toFixed(1)}%)` : 'vs Bln Lalu');
+
+            const avgHwYest = huaweiYesterdayCount > 0 ? (huaweiYesterdaySum / huaweiYesterdayCount) : (huaweiCount > 0 ? huaweiSum / huaweiCount : 0);
+            const avgHwH2 = crossesPrevMonth
+                ? (prevMonthHwBaseline ? prevMonthHwBaseline.avg : avgHwYest)
+                : (huaweiH2Count > 0 ? (huaweiH2Sum / huaweiH2Count) : avgHwYest);
+            const diffHw = avgHwYest - avgHwH2;
+            document.getElementById('statHuaweiSla').innerText = `${avgHwYest.toFixed(2)}%`;
+            formatVsBadge('statHuaweiVsBadge', diffHw, `vs ${resolvedH2Label}`);
+
+            const avgGrYest = grYesterdayCount > 0 ? (grYesterdaySum / grYesterdayCount) : (grCount > 0 ? grSum / grCount : 0);
+            const avgGrH2 = crossesPrevMonth
+                ? (prevMonthGrBaseline ? prevMonthGrBaseline.avg : avgGrYest)
+                : (grH2Count > 0 ? (grH2Sum / grH2Count) : avgGrYest);
+            const diffGr = avgGrYest - avgGrH2;
+            document.getElementById('statGrSla').innerText = `${avgGrYest.toFixed(2)}%`;
+            formatVsBadge('statGrVsBadge', diffGr, `vs ${resolvedH2Label}`);
+
+            document.getElementById('statAchieved').innerText = achievedCount;
+            document.getElementById('statNotAchieved').innerText = total - achievedCount;
+            document.getElementById('statMtdAchieved').innerText = `MTD: ${mtdAchievedCount}`;
+            document.getElementById('statMtdNotAchieved').innerText = `MTD: ${total - mtdAchievedCount}`;
+        }
+
+        function formatVsBadge(elementId, diffVal, textSuffix) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            const isPositive = diffVal >= 0;
+            const sign = isPositive ? '+' : '';
+            const colorClass = isPositive ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+            const icon = isPositive ? '▲' : '▼';
+            el.className = `text-[10px] font-bold px-1.5 py-0.5 rounded ${colorClass}`;
+            el.innerText = `${icon} ${sign}${diffVal.toFixed(2)}% ${textSuffix}`;
+        }
+
+        function renderRangeAvailabilityChart() {
+            const ctx = document.getElementById('rangeAvailabilityChart').getContext('2d');
+            const targetCols = getCrossMonthFilteredCols('g2StartMonth', 'g2StartDay', 'g2EndMonth', 'g2EndDay');
+            const isCrossMonth = targetCols.some(c => c.monthCode !== currentMonthCode);
+            const labels = targetCols.map(c => isCrossMonth ? c.shortLabel : String(c.day));
+
+            const globalSource = getGlobalChartSourceData();
+            const combinedPool = getCombinedCrossMonthRows(globalSource);
+
+            const tier0 = [], tier1_30 = [], tier31_50 = [], tier51_80 = [], tier80_95 = [], tier95_100 = [];
+
+            targetCols.forEach(colObj => {
+                let c0 = 0, c1_30 = 0, c31_50 = 0, c51_80 = 0, c80_95 = 0, c95_100 = 0;
+
+                combinedPool.forEach(row => {
+                    const val = parseFloat(row.daily ? row.daily[colObj.key] : NaN);
+                    if (isNaN(val) || val === 0) { c0++; }
+                    else if (val > 0 && val <= 30) { c1_30++; }
+                    else if (val > 30 && val <= 50) { c31_50++; }
+                    else if (val > 50 && val <= 80) { c51_80++; }
+                    else if (val > 80 && val < 95.5) { c80_95++; }
+                    else if (val >= 95.5) { c95_100++; }
+                });
+
+                tier0.push(c0);
+                tier1_30.push(c1_30);
+                tier31_50.push(c31_50);
+                tier51_80.push(c51_80);
+                tier80_95.push(c80_95);
+                tier95_100.push(c95_100);
+            });
+
+            const targetIdx = getTargetIndexForMonth(targetCols, combinedPool);
+            const crossesPrevMonth = targetIdx === 0;
+            const prevIdx = Math.max(0, targetIdx - 1);
+
+            const last0 = tier0[targetIdx] !== undefined ? tier0[targetIdx] : 0;
+            const last1_30 = tier1_30[targetIdx] !== undefined ? tier1_30[targetIdx] : 0;
+            const last31_50 = tier31_50[targetIdx] !== undefined ? tier31_50[targetIdx] : 0;
+            const last51_80 = tier51_80[targetIdx] !== undefined ? tier51_80[targetIdx] : 0;
+            const last80_95 = tier80_95[targetIdx] !== undefined ? tier80_95[targetIdx] : 0;
+            const last95_100 = tier95_100[targetIdx] !== undefined ? tier95_100[targetIdx] : 0;
+
+            const prevBaseline = crossesPrevMonth
+                ? getPrevMonthBaselineForRow(null, r => globalSource.some(gs => gs.site_id === r.site_id), 0)
+                : null;
+
+            const prev0 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t0 : (tier0[prevIdx] !== undefined ? tier0[prevIdx] : last0);
+            const prev1_30 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t1_30 : (tier1_30[prevIdx] !== undefined ? tier1_30[prevIdx] : last1_30);
+            const prev31_50 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t31_50 : (tier31_50[prevIdx] !== undefined ? tier31_50[prevIdx] : last31_50);
+            const prev51_80 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t51_80 : (tier51_80[prevIdx] !== undefined ? tier51_80[prevIdx] : last51_80);
+            const prev80_95 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t80_95 : (tier80_95[prevIdx] !== undefined ? tier80_95[prevIdx] : last80_95);
+            const prev95_100 = crossesPrevMonth && prevBaseline ? prevBaseline.tierCounts.t95_100 : (tier95_100[prevIdx] !== undefined ? tier95_100[prevIdx] : last95_100);
+
+            const formattedH2Label = crossesPrevMonth && prevBaseline && prevBaseline.label !== 'H-2'
+                ? prevBaseline.label
+                : getFormattedH2Label(targetCols, prevIdx);
+
+            function makeTierBadgeHTML(count, prevCount) {
+                const diff = count - prevCount;
+                const sign = diff >= 0 ? '+' : '';
+                const icon = diff >= 0 ? '▲' : '▼';
+                const color = diff === 0 ? 'text-slate-400 font-normal' : (diff > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold');
+                return `<span class="text-white font-bold">${count} Site</span> <span class="text-[9px] ${color} ml-1">(${icon}${sign}${diff} vs ${formattedH2Label})</span>`;
+            }
+
+            if (document.getElementById('sumTier0')) document.getElementById('sumTier0').innerHTML = makeTierBadgeHTML(last0, prev0);
+            if (document.getElementById('sumTier1')) document.getElementById('sumTier1').innerHTML = makeTierBadgeHTML(last1_30, prev1_30);
+            if (document.getElementById('sumTier31')) document.getElementById('sumTier31').innerHTML = makeTierBadgeHTML(last31_50, prev31_50);
+            if (document.getElementById('sumTier51')) document.getElementById('sumTier51').innerHTML = makeTierBadgeHTML(last51_80, prev51_80);
+            if (document.getElementById('sumTier81')) document.getElementById('sumTier81').innerHTML = makeTierBadgeHTML(last80_95, prev80_95);
+            if (document.getElementById('sumTier95')) document.getElementById('sumTier95').innerHTML = makeTierBadgeHTML(last95_100, prev95_100);
+
+            if (rangeAvailabilityChartInstance) rangeAvailabilityChartInstance.destroy();
+
+            rangeAvailabilityChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: `0%: ${last0} site`, data: tier0, borderColor: '#3b82f6', backgroundColor: '#3b82f6', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } },
+                        { label: `1-30%: ${last1_30} site`, data: tier1_30, borderColor: '#ef4444', backgroundColor: '#ef4444', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } },
+                        { label: `31-50%: ${last31_50} site`, data: tier31_50, borderColor: '#84cc16', backgroundColor: '#84cc16', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } },
+                        { label: `51-80%: ${last51_80} site`, data: tier51_80, borderColor: '#a855f7', backgroundColor: '#a855f7', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } },
+                        { label: `80-95%: ${last80_95} site`, data: tier80_95, borderColor: '#06b6d4', backgroundColor: '#06b6d4', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } },
+                        { label: `95-100%: ${last95_100} site`, data: tier95_100, borderColor: '#f97316', backgroundColor: '#f97316', tension: 0.2, datalabels: { align: 'top', font: { size: 9, weight: 'bold' }, display: (ctx) => ctx.dataIndex === targetIdx, formatter: v => v } }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderBatteryCompareChart() {
+            const ctx = document.getElementById('batteryCompareChart').getContext('2d');
+            const targetCols = getCrossMonthFilteredCols('g3StartMonth', 'g3StartDay', 'g3EndMonth', 'g3EndDay');
+            const isCrossMonth = targetCols.some(c => c.monthCode !== currentMonthCode);
+            const labels = targetCols.map(c => isCrossMonth ? c.shortLabel : String(c.day));
+
+            const globalSource = getGlobalChartSourceData();
+            const combinedPool = getCombinedCrossMonthRows(globalSource);
+
+            const huaweiDailyAvg = [];
+            const grDailyAvg = [];
+
+            targetCols.forEach(colObj => {
+                let hwSum = 0, hwCount = 0;
+                let grSum = 0, grCount = 0;
+
+                combinedPool.forEach(row => {
+                    const batType = (row.type_battery || '').trim().toLowerCase();
+                    const val = parseFloat(row.daily ? row.daily[colObj.key] : NaN);
+
+                    if (!isNaN(val)) {
+                        if (batType.includes('huawei')) {
+                            hwSum += val; hwCount++;
+                        } else if (batType.includes('green') || batType.includes('rhino') || batType === 'gr') {
+                            grSum += val; grCount++;
+                        }
+                    }
+                });
+
+                huaweiDailyAvg.push(hwCount > 0 ? parseFloat((hwSum / hwCount).toFixed(2)) : 0);
+                grDailyAvg.push(grCount > 0 ? parseFloat((grSum / grCount).toFixed(2)) : 0);
+            });
+
+            const targetIdx = getTargetIndexForMonth(targetCols, combinedPool);
+
+            if (batteryCompareChartInstance) batteryCompareChartInstance.destroy();
+
+            batteryCompareChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { 
+                            label: 'Battery Huawei (%)', 
+                            data: huaweiDailyAvg, 
+                            borderColor: '#0284c7', 
+                            backgroundColor: 'rgba(2, 132, 199, 0.1)', 
+                            borderWidth: 2, 
+                            tension: 0.3, 
+                            datalabels: { 
+                                align: 'top', 
+                                font: { size: 9, weight: 'bold' }, 
+                                display: (ctx) => ctx.dataIndex === targetIdx, 
+                                formatter: v => v + '%' 
+                            } 
+                        },
+                        { 
+                            label: 'Battery Green Rhino (%)', 
+                            data: grDailyAvg, 
+                            borderColor: '#10b981', 
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)', 
+                            borderWidth: 2, 
+                            tension: 0.3, 
+                            datalabels: { 
+                                align: 'bottom', 
+                                font: { size: 9, weight: 'bold' }, 
+                                display: (ctx) => ctx.dataIndex === targetIdx, 
+                                formatter: v => v + '%' 
+                            } 
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0, max: 130 } }
+                }
+            });
+        }
+
+        function renderSpecial4SitesChart() {
+            const ctx = document.getElementById('special4SitesChart').getContext('2d');
+            const targetCols = getCrossMonthFilteredCols('g4StartMonth', 'g4StartDay', 'g4EndMonth', 'g4EndDay');
+            const isCrossMonth = targetCols.some(c => c.monthCode !== currentMonthCode);
+            const labels = targetCols.map(c => isCrossMonth ? c.shortLabel : String(c.day));
+
+            const globalSource = getGlobalChartSourceData();
+            const combinedPool = getCombinedCrossMonthRows(globalSource);
+
+            const targetPoiSites = [
+                { id: 'PAPP0001', name: 'YENMANU', color: '#ec4899' },
+                { id: 'PAPP0002', name: 'GHOYUI', color: '#8b5cf6' },
+                { id: 'PAPP0003', name: 'KABUENA', color: '#f59e0b' },
+                { id: 'PAPP0004', name: 'PARAY', color: '#10b981' }
+            ];
+
+            const activePoiList = isGlobalFilterActive
+                ? targetPoiSites.filter(poi => combinedPool.some(s => {
+                    const sid = String(s.site_id || '').trim().toUpperCase();
+                    return sid === poi.id || sid === poi.id.replace('PAPP', 'PAP');
+                }))
+                : targetPoiSites;
+
+            const datasets = activePoiList.map(poi => {
+                const siteRow = combinedPool.find(s => {
+                    const sid = String(s.site_id || '').trim().toUpperCase();
+                    return sid === poi.id || sid === poi.id.replace('PAPP', 'PAP');
+                });
+
+                const dataValues = targetCols.map(colObj => {
+                    if (!siteRow || !siteRow.daily) return 0;
+                    const val = parseFloat(siteRow.daily[colObj.key]);
+                    return !isNaN(val) ? val : 0;
+                });
+
+                return {
+                    label: `${poi.id} (${poi.name})`,
+                    data: dataValues,
+                    borderColor: poi.color,
+                    backgroundColor: poi.color,
+                    borderWidth: 2,
+                    tension: 0.3,
+                    pointRadius: 3,
+                    datalabels: { display: false }
+                };
+            });
+
+            if (special4SitesChartInstance) special4SitesChartInstance.destroy();
+
+            special4SitesChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0, max: 130 } }
+                }
+            });
+        }
+
+        function handleBulkUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    let sheetName = workbook.SheetNames.find(s => s.toUpperCase().includes(currentMonthCode)) || workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (jsonData.length < 2) {
+                        alert('File Excel kosong.');
+                        return;
+                    }
+
+                    const headers = jsonData[0].map(h => String(h || '').trim().toUpperCase());
+                    const rows = jsonData.slice(1);
+                    const newSiteData = [];
+
+                    rows.forEach((row, idx) => {
+                        if (!row || row.length === 0) return;
+
+                        const rowObj = {};
+                        headers.forEach((h, i) => { rowObj[h] = row[i] !== undefined ? row[i] : ''; });
+
+                        let kabkotaVal = rowObj['KAB/KOTA'] || '';
+                        if (String(kabkotaVal).trim().toUpperCase() === 'TOWER') {
+                            kabkotaVal = 'NABIRE';
+                        }
+
+                        const dailyMap = {};
+                        dateColumns.forEach(dateCol => {
+                            const dayNum = dateCol.split('-')[0];
+                            const val = rowObj[dateCol] !== undefined ? rowObj[dateCol] : rowObj[dayNum];
+                            const num = parseFloat(val);
+                            dailyMap[dateCol] = !isNaN(num) ? num : (val !== undefined ? val : 100);
+                        });
+
+                        newSiteData.push({
+                            id: idx + 1,
+                            site_id: rowObj['SITE ID'] || `SITE-${idx+1}`,
+                            site_name: rowObj['SITE NAME'] || `Site ${idx+1}`,
+                            opsel: rowObj['OPSEL'] || '',
+                            konsorsium: rowObj['KONSORSIUM'] || '',
+                            provinsi: rowObj['PROVINSI'] || '',
+                            kabkota: kabkotaVal,
+                            kecamatan: rowObj['KECAMATAN'] || '',
+                            type_battery: rowObj['TYPE BATTERY'] || 'Green Rhino',
+                            daily: dailyMap,
+                            kategori_problem: rowObj['KATEGORI PROBLEM'] || 'None',
+                            kategori_sub_problem: rowObj['KATEGORI SUB PROBLEM'] || 'None',
+                            rca: rowObj['RCA'] || '-',
+                            problem_status: rowObj['PROBLEM STATUS'] || 'Close',
+                            summ_problem_kategori: rowObj['SUMM. PROBLEM KATEGORI'] || 'None',
+                            summ_sub_problem_kategori: rowObj['SUMM. SUB PROBLEM KATEGORI'] || 'None',
+                            problem_detail: rowObj['PROBLEM DETAIL'] || '-',
+                            plan_action: rowObj['PLAN ACTION'] || '-'
+                        });
+                    });
+
+                    if (newSiteData.length > 0) {
+                        siteData = newSiteData;
+                        saveToLocalServer();
+                        alert(`Berhasil mengunggah ${newSiteData.length} site ke Server PC.`);
+                    }
+                } catch (err) {
+                    alert('Gagal membaca berkas Excel.');
+                    console.error(err);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function saveModalData(event) {
+            event.preventDefault();
+            const editId = document.getElementById('editRowId').value;
+
+            const dailyObj = {};
+            document.querySelectorAll('.modal-daily-field').forEach(input => {
+                const dateKey = input.getAttribute('data-date');
+                const val = parseFloat(input.value);
+                dailyObj[dateKey] = isNaN(val) ? 0 : val;
+            });
+
+            let kabkotaVal = document.getElementById('modal_kabkota').value.trim();
+            if (kabkotaVal.toUpperCase() === 'TOWER') kabkotaVal = 'NABIRE';
+
+            const formData = {
+                site_id: document.getElementById('modal_site_id').value,
+                site_name: document.getElementById('modal_site_name').value,
+                opsel: document.getElementById('modal_opsel').value,
+                konsorsium: document.getElementById('modal_konsorsium').value,
+                provinsi: document.getElementById('modal_provinsi').value,
+                kabkota: kabkotaVal,
+                kecamatan: document.getElementById('modal_kecamatan').value,
+                type_battery: document.getElementById('modal_type_battery').value,
+                daily: dailyObj,
+                kategori_problem: document.getElementById('modal_kategori_problem').value,
+                kategori_sub_problem: document.getElementById('modal_kategori_sub_problem').value,
+                rca: document.getElementById('modal_rca').value,
+                problem_status: document.getElementById('modal_problem_status').value,
+                summ_problem_kategori: document.getElementById('modal_summ_problem_kategori').value,
+                summ_sub_problem_kategori: document.getElementById('modal_summ_sub_problem_kategori').value,
+                problem_detail: document.getElementById('modal_problem_detail').value,
+                plan_action: document.getElementById('modal_plan_action').value
+            };
+
+            if (editId) {
+                const index = siteData.findIndex(item => item.id == editId);
+                if (index !== -1) siteData[index] = { id: parseInt(editId), ...formData };
+            } else {
+                const newId = siteData.length > 0 ? Math.max(...siteData.map(s => s.id)) + 1 : 1;
+                siteData.push({ id: newId, ...formData });
+            }
+
+            saveToLocalServer();
+            closeModal();
+        }
+
+        function deleteRow(id) {
+            if (confirm('Apakah Anda yakin ingin menghapus data site ini?')) {
+                siteData = siteData.filter(item => item.id !== id);
+                saveToLocalServer();
+            }
+        }
+
+        function parseBulkSearchTokens(rawText) {
+            if (!rawText) return [];
+            const tokens = String(rawText)
+                .split(/[\r\n,;\t\s]+/)
+                .map(t => t.trim().toLowerCase())
+                .filter(t => t.length > 0);
+            return [...new Set(tokens)];
+        }
+
+        function isSiteMatchedByTokens(siteRow, tokens) {
+            if (!tokens || tokens.length === 0) return true;
+            const sid = (siteRow.site_id || '').trim().toLowerCase();
+            const sname = (siteRow.site_name || '').trim().toLowerCase();
+
+            if (tokens.length === 1) {
+                const q = tokens[0];
+                return sid.includes(q) || sname.includes(q);
+            }
+
+            return tokens.some(tok => sid === tok || sname === tok || sid.includes(tok) || sname.includes(tok));
+        }
+
+        function getMatchingSitesBySearch(rawText, sourcePool = siteData) {
+            const tokens = parseBulkSearchTokens(rawText);
+            if (tokens.length === 0) return [...sourcePool];
+            return sourcePool.filter(s => isSiteMatchedByTokens(s, tokens));
+        }
+
+        function toggleGlobalMultiSelectDropdown() {
+            document.getElementById('globalMultiSelectMenu').classList.toggle('hidden');
+        }
+
+        function initGlobalSiteMultiSelect() {
+            if (!isGlobalFilterActive) {
+                selectedGlobalSiteIds = siteData.map(s => s.site_id);
+            } else {
+                selectedGlobalSiteIds = selectedGlobalSiteIds.filter(id => siteData.some(s => s.site_id === id));
+                if (selectedGlobalSiteIds.length === 0 && siteData.length > 0) {
+                    const currentSearchVal = document.getElementById('globalSiteSearchInput')?.value || '';
+                    if (!currentSearchVal.trim()) {
+                        isGlobalFilterActive = false;
+                        selectedGlobalSiteIds = siteData.map(s => s.site_id);
+                    }
+                }
+            }
+            const currentSearchVal = document.getElementById('globalSiteSearchInput')?.value || '';
+            renderGlobalSiteCheckboxList(currentSearchVal);
+        }
+
+        function renderGlobalSiteCheckboxList(searchTerm = '') {
+            const container = document.getElementById('globalSiteCheckboxList');
+            const tokens = parseBulkSearchTokens(searchTerm);
+            const filteredSites = getMatchingSitesBySearch(searchTerm, siteData);
+
+            if (filteredSites.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 py-2 text-center">Tidak ada site ditemukan</div>`;
+                updateGlobalMultiSelectUI(filteredSites, tokens);
+                return;
+            }
+
+            container.innerHTML = filteredSites.map(s => `
+                <label class="flex items-center space-x-2 text-xs py-1 px-1.5 rounded hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" value="${s.site_id}" onchange="toggleSingleGlobalSiteCheckbox(this)" ${selectedGlobalSiteIds.includes(s.site_id) ? 'checked' : ''} class="global-site-chk-item rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                    <span class="font-medium text-slate-800">${s.site_id}</span>
+                    <span class="text-slate-400 font-normal truncate">(${s.site_name})</span>
+                </label>
+            `).join('');
+
+            updateGlobalMultiSelectUI(filteredSites, tokens);
+        }
+
+        function syncChart1SitesWithGlobal() {
+            const globalPoolIds = isGlobalFilterActive
+                ? siteData.filter(s => selectedGlobalSiteIds.includes(s.site_id)).map(s => s.site_id)
+                : siteData.map(s => s.site_id);
+
+            selectedChartSiteIds = [...globalPoolIds];
+            const chartSearchVal = document.getElementById('chartSiteSearchInput')?.value || '';
+            renderSiteCheckboxList(chartSearchVal);
+        }
+
+        function applyGlobalSelectionFromText(rawText) {
+            const tokens = parseBulkSearchTokens(rawText);
+            const matchedSites = getMatchingSitesBySearch(rawText, siteData);
+
+            if (tokens.length > 0) {
+                isGlobalFilterActive = true;
+                selectedGlobalSiteIds = matchedSites.map(s => s.site_id);
+            } else {
+                isGlobalFilterActive = false;
+                selectedGlobalSiteIds = siteData.map(s => s.site_id);
+            }
+
+            syncChart1SitesWithGlobal();
+            renderGlobalSiteCheckboxList(rawText);
+            updateGlobalMultiSelectUI(matchedSites, tokens);
+            renderAllChartsFromGlobalFilter();
+        }
+
+        function handleGlobalSiteSearchPaste(event) {
+            const clipboardData = event.clipboardData || window.clipboardData;
+            if (!clipboardData) return;
+
+            const pastedText = clipboardData.getData('text');
+            if (!pastedText) return;
+
+            event.preventDefault();
+            const cleanText = pastedText
+                .replace(/[\r\n\t]+/g, ', ')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+
+            const inputEl = document.getElementById('globalSiteSearchInput');
+            inputEl.value = cleanText;
+
+            applyGlobalSelectionFromText(cleanText);
+        }
+
+        function filterGlobalSiteListInDropdown() {
+            const rawVal = document.getElementById('globalSiteSearchInput').value;
+            const tokens = parseBulkSearchTokens(rawVal);
+            const matchedSites = getMatchingSitesBySearch(rawVal, siteData);
+
+            if (tokens.length >= 2) {
+                isGlobalFilterActive = true;
+                selectedGlobalSiteIds = matchedSites.map(s => s.site_id);
+                syncChart1SitesWithGlobal();
+                renderGlobalSiteCheckboxList(rawVal);
+                renderAllChartsFromGlobalFilter();
+            } else {
+                renderGlobalSiteCheckboxList(rawVal);
+            }
+        }
+
+        function clearGlobalSiteSearchInput() {
+            const inputEl = document.getElementById('globalSiteSearchInput');
+            if (inputEl) inputEl.value = '';
+            resetGlobalSiteFilter();
+        }
+
+        function resetGlobalSiteFilter() {
+            const inputEl = document.getElementById('globalSiteSearchInput');
+            if (inputEl) inputEl.value = '';
+            isGlobalFilterActive = false;
+            selectedGlobalSiteIds = siteData.map(s => s.site_id);
+            syncChart1SitesWithGlobal();
+            renderGlobalSiteCheckboxList('');
+            updateGlobalMultiSelectUI();
+            renderAllChartsFromGlobalFilter();
+        }
+
+        function toggleSingleGlobalSiteCheckbox(cb) {
+            if (!isGlobalFilterActive) {
+                isGlobalFilterActive = true;
+                selectedGlobalSiteIds = siteData.map(s => s.site_id);
+            }
+
+            if (cb.checked) {
+                if (!selectedGlobalSiteIds.includes(cb.value)) selectedGlobalSiteIds.push(cb.value);
+            } else {
+                selectedGlobalSiteIds = selectedGlobalSiteIds.filter(id => id !== cb.value);
+            }
+
+            if (selectedGlobalSiteIds.length === siteData.length) {
+                isGlobalFilterActive = false;
+            }
+
+            syncChart1SitesWithGlobal();
+            const rawVal = document.getElementById('globalSiteSearchInput')?.value || '';
+            updateGlobalMultiSelectUI(getMatchingSitesBySearch(rawVal, siteData), parseBulkSearchTokens(rawVal));
+            renderAllChartsFromGlobalFilter();
+        }
+
+        function toggleGlobalSelectAllSites(masterCb) {
+            const rawVal = document.getElementById('globalSiteSearchInput')?.value || '';
+            const tokens = parseBulkSearchTokens(rawVal);
+
+            if (tokens.length > 0) {
+                isGlobalFilterActive = true;
+                const visibleIds = getMatchingSitesBySearch(rawVal, siteData).map(s => s.site_id);
+                if (masterCb.checked) {
+                    selectedGlobalSiteIds = [...new Set([...selectedGlobalSiteIds, ...visibleIds])];
+                } else {
+                    selectedGlobalSiteIds = selectedGlobalSiteIds.filter(id => !visibleIds.includes(id));
+                }
+                document.querySelectorAll('.global-site-chk-item').forEach(cb => cb.checked = masterCb.checked);
+            } else {
+                selectedGlobalSiteIds = masterCb.checked ? siteData.map(s => s.site_id) : [];
+                isGlobalFilterActive = !masterCb.checked;
+                document.querySelectorAll('.global-site-chk-item').forEach(cb => cb.checked = masterCb.checked);
+            }
+
+            syncChart1SitesWithGlobal();
+            updateGlobalMultiSelectUI(getMatchingSitesBySearch(rawVal, siteData), tokens);
+            renderAllChartsFromGlobalFilter();
+        }
+
+        function updateGlobalMultiSelectUI(filteredSites = null, tokens = null) {
+            const selectAllCb = document.getElementById('globalSelectAllSitesCb');
+            const selectAllLabel = document.getElementById('globalSelectAllLabel');
+            const label = document.getElementById('globalMultiSelectLabel');
+            const countSpan = document.getElementById('globalSelectedSitesCount');
+
+            const rawVal = document.getElementById('globalSiteSearchInput')?.value || '';
+            const activeTokens = tokens !== null ? tokens : parseBulkSearchTokens(rawVal);
+            const visibleList = filteredSites !== null ? filteredSites : getMatchingSitesBySearch(rawVal, siteData);
+            const activeCount = isGlobalFilterActive ? selectedGlobalSiteIds.length : siteData.length;
+
+            if (activeTokens.length > 0) {
+                if (selectAllLabel) selectAllLabel.innerText = `Pilih Hasil (${visibleList.length})`;
+                const visibleIds = visibleList.map(s => s.site_id);
+                const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedGlobalSiteIds.includes(id));
+                selectAllCb.checked = allVisibleSelected;
+            } else {
+                if (selectAllLabel) selectAllLabel.innerText = 'Pilih Semua';
+                selectAllCb.checked = (!isGlobalFilterActive || selectedGlobalSiteIds.length === siteData.length) && siteData.length > 0;
+            }
+
+            if (!isGlobalFilterActive || (activeCount === siteData.length && siteData.length > 0)) {
+                label.innerText = 'Semua Site Terpilih';
+            } else if (activeCount === 0) {
+                label.innerText = 'Tidak Ada Site Dipilih';
+            } else {
+                label.innerText = `${activeCount} Site Terfilter`;
+            }
+
+            if (activeTokens.length > 0) {
+                countSpan.innerText = `${activeCount} / ${siteData.length} aktif (${visibleList.length} cocok)`;
+            } else {
+                countSpan.innerText = `${activeCount} / ${siteData.length} aktif`;
+            }
+        }
+
+        function applyRandomSiteSelectionFromText(rawText) {
+            const tokens = parseBulkSearchTokens(rawText);
+            const globalPool = getGlobalChartSourceData();
+            const matchedSites = getMatchingSitesBySearch(rawText, globalPool);
+
+            if (tokens.length > 0) {
+                selectedChartSiteIds = matchedSites.map(s => s.site_id);
+            }
+
+            renderSiteCheckboxList(rawText);
+            updateMultiSelectUI(matchedSites, tokens);
+            onFilterOrChartUpdate();
+        }
+
+        function handleSiteSearchPaste(event) {
+            const clipboardData = event.clipboardData || window.clipboardData;
+            if (!clipboardData) return;
+
+            const pastedText = clipboardData.getData('text');
+            if (!pastedText) return;
+
+            event.preventDefault();
+            const cleanText = pastedText
+                .replace(/[\r\n\t]+/g, ', ')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+
+            const inputEl = document.getElementById('chartSiteSearchInput');
+            inputEl.value = cleanText;
+
+            applyRandomSiteSelectionFromText(cleanText);
+        }
+
+        function clearSiteSearchInput() {
+            const inputEl = document.getElementById('chartSiteSearchInput');
+            if (inputEl) inputEl.value = '';
+            renderSiteCheckboxList('');
+            updateMultiSelectUI();
+        }
+
+        function toggleMultiSelectDropdown() {
+            document.getElementById('chartMultiSelectMenu').classList.toggle('hidden');
+        }
+
+        function initChartSiteMultiSelect() {
+            const globalPool = getGlobalChartSourceData();
+            const globalPoolIds = globalPool.map(s => s.site_id);
+            const currentSearchVal = document.getElementById('chartSiteSearchInput')?.value || '';
+            const tokens = parseBulkSearchTokens(currentSearchVal);
+
+            if (tokens.length > 0) {
+                selectedChartSiteIds = getMatchingSitesBySearch(currentSearchVal, globalPool).map(s => s.site_id);
+            } else if (selectedChartSiteIds.length === 0 && !isGlobalFilterActive) {
+                selectedChartSiteIds = [...globalPoolIds];
+            } else {
+                selectedChartSiteIds = selectedChartSiteIds.filter(id => globalPoolIds.includes(id));
+                if (selectedChartSiteIds.length === 0 && globalPoolIds.length > 0 && !isGlobalFilterActive) {
+                    selectedChartSiteIds = [...globalPoolIds];
+                }
+            }
+
+            renderSiteCheckboxList(currentSearchVal);
+        }
+
+        function renderSiteCheckboxList(searchTerm = '') {
+            const container = document.getElementById('chartSiteCheckboxList');
+            const globalPool = getGlobalChartSourceData();
+            const tokens = parseBulkSearchTokens(searchTerm);
+            const filteredSites = getMatchingSitesBySearch(searchTerm, globalPool);
+
+            if (filteredSites.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 py-2 text-center">Tidak ada site ditemukan</div>`;
+                updateMultiSelectUI(filteredSites, tokens);
+                return;
+            }
+
+            container.innerHTML = filteredSites.map(s => `
+                <label class="flex items-center space-x-2 text-xs py-1 px-1.5 rounded hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" value="${s.site_id}" onchange="toggleSingleSiteCheckbox(this)" ${selectedChartSiteIds.includes(s.site_id) ? 'checked' : ''} class="site-chk-item rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                    <span class="font-medium text-slate-800">${s.site_id}</span>
+                    <span class="text-slate-400 font-normal truncate">(${s.site_name})</span>
+                </label>
+            `).join('');
+
+            updateMultiSelectUI(filteredSites, tokens);
+        }
+
+        function filterSiteListInDropdown() {
+            const rawVal = document.getElementById('chartSiteSearchInput').value;
+            const globalPool = getGlobalChartSourceData();
+            const tokens = parseBulkSearchTokens(rawVal);
+            const matchedSites = getMatchingSitesBySearch(rawVal, globalPool);
+
+            if (tokens.length >= 2) {
+                selectedChartSiteIds = matchedSites.map(s => s.site_id);
+                renderSiteCheckboxList(rawVal);
+                onFilterOrChartUpdate();
+            } else {
+                renderSiteCheckboxList(rawVal);
+            }
+        }
+
+        function toggleSingleSiteCheckbox(cb) {
+            if (cb.checked) { if (!selectedChartSiteIds.includes(cb.value)) selectedChartSiteIds.push(cb.value); } 
+            else { selectedChartSiteIds = selectedChartSiteIds.filter(id => id !== cb.value); }
+            const rawVal = document.getElementById('chartSiteSearchInput')?.value || '';
+            const globalPool = getGlobalChartSourceData();
+            updateMultiSelectUI(getMatchingSitesBySearch(rawVal, globalPool), parseBulkSearchTokens(rawVal));
+            onFilterOrChartUpdate();
+        }
+
+        function toggleSelectAllSites(masterCb) {
+            const rawVal = document.getElementById('chartSiteSearchInput')?.value || '';
+            const globalPool = getGlobalChartSourceData();
+            const tokens = parseBulkSearchTokens(rawVal);
+
+            if (tokens.length > 0) {
+                const visibleIds = getMatchingSitesBySearch(rawVal, globalPool).map(s => s.site_id);
+                if (masterCb.checked) {
+                    selectedChartSiteIds = [...new Set([...selectedChartSiteIds, ...visibleIds])];
+                } else {
+                    selectedChartSiteIds = selectedChartSiteIds.filter(id => !visibleIds.includes(id));
+                }
+                document.querySelectorAll('.site-chk-item').forEach(cb => cb.checked = masterCb.checked);
+            } else {
+                selectedChartSiteIds = masterCb.checked ? globalPool.map(s => s.site_id) : [];
+                document.querySelectorAll('.site-chk-item').forEach(cb => cb.checked = masterCb.checked);
+            }
+
+            updateMultiSelectUI(getMatchingSitesBySearch(rawVal, globalPool), tokens);
+            onFilterOrChartUpdate();
+        }
+
+        function updateMultiSelectUI(filteredSites = null, tokens = null) {
+            const selectAllCb = document.getElementById('selectAllSitesCb');
+            const selectAllLabel = document.getElementById('selectAllLabel');
+            const label = document.getElementById('chartMultiSelectLabel');
+            const countSpan = document.getElementById('selectedSitesCount');
+
+            const globalPool = getGlobalChartSourceData();
+            const rawVal = document.getElementById('chartSiteSearchInput')?.value || '';
+            const activeTokens = tokens !== null ? tokens : parseBulkSearchTokens(rawVal);
+            const visibleList = filteredSites !== null ? filteredSites : getMatchingSitesBySearch(rawVal, globalPool);
+
+            if (activeTokens.length > 0) {
+                if (selectAllLabel) selectAllLabel.innerText = `Pilih Hasil (${visibleList.length})`;
+                const visibleIds = visibleList.map(s => s.site_id);
+                const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedChartSiteIds.includes(id));
+                selectAllCb.checked = allVisibleSelected;
+            } else {
+                if (selectAllLabel) selectAllLabel.innerText = 'Pilih Semua';
+                selectAllCb.checked = (selectedChartSiteIds.length === globalPool.length && globalPool.length > 0);
+            }
+
+            if (selectedChartSiteIds.length === globalPool.length && globalPool.length > 0) {
+                label.innerText = 'Semua Site Terpilih';
+            } else if (selectedChartSiteIds.length === 0) {
+                label.innerText = 'Tidak Ada Site Dipilih';
+            } else {
+                label.innerText = `${selectedChartSiteIds.length} Site Dipilih`;
+            }
+
+            if (activeTokens.length > 0) {
+                countSpan.innerText = `${selectedChartSiteIds.length} / ${globalPool.length} dipilih (${visibleList.length} cocok)`;
+            } else {
+                countSpan.innerText = `${selectedChartSiteIds.length} / ${globalPool.length} dipilih`;
+            }
+        }
+
+        function openAddSiteModal() {
+            document.getElementById('modalTitle').innerText = 'Tambah Site Baru';
+            document.getElementById('editRowId').value = '';
+            document.getElementById('siteForm').reset();
+            renderModalDailyInputs({});
+            document.getElementById('siteModal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const row = siteData.find(item => item.id === id);
+            if (!row) return;
+
+            document.getElementById('editRowId').value = row.id;
+            document.getElementById('modal_site_id').value = row.site_id || '';
+            document.getElementById('modal_site_name').value = row.site_name || '';
+            document.getElementById('modal_opsel').value = row.opsel || '';
+            document.getElementById('modal_konsorsium').value = row.konsorsium || '';
+            document.getElementById('modal_provinsi').value = row.provinsi || '';
+            document.getElementById('modal_kabkota').value = row.kabkota || '';
+            document.getElementById('modal_kecamatan').value = row.kecamatan || '';
+            document.getElementById('modal_type_battery').value = row.type_battery || 'Green Rhino';
+
+            document.getElementById('modal_kategori_problem').value = row.kategori_problem || '';
+            document.getElementById('modal_kategori_sub_problem').value = row.kategori_sub_problem || '';
+            document.getElementById('modal_rca').value = row.rca || '';
+            document.getElementById('modal_problem_status').value = row.problem_status || 'Close';
+            document.getElementById('modal_summ_problem_kategori').value = row.summ_problem_kategori || '';
+            document.getElementById('modal_summ_sub_problem_kategori').value = row.summ_sub_problem_kategori || '';
+            document.getElementById('modal_problem_detail').value = row.problem_detail || '';
+            document.getElementById('modal_plan_action').value = row.plan_action || '';
+
+            renderModalDailyInputs(row.daily || {});
+            document.getElementById('siteModal').classList.remove('hidden');
+        }
+
+        function renderModalDailyInputs(dailyObj) {
+            const container = document.getElementById('modalDailyContainer');
+            container.innerHTML = dateColumns.map(d => `
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">${d}</label>
+                    <input type="number" step="0.01" min="0" max="100" data-date="${d}" value="${dailyObj[d] !== undefined ? dailyObj[d] : 100}" class="modal-daily-field w-full px-2 py-1 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-blue-500">
+                </div>
+            `).join('');
+        }
+
+        function closeModal() { document.getElementById('siteModal').classList.add('hidden'); }
+
+        function openExportModal() {
+            const activeInfo = getMonthInfo(currentMonthCode);
+
+            const startSel = document.getElementById('expStartMonth');
+            const endSel = document.getElementById('expEndMonth');
+            const optionsHtml = availableMonths.map(m => `<option value="${m.code}">${m.name} (${m.shortCode})</option>`).join('');
+
+            startSel.innerHTML = optionsHtml;
+            endSel.innerHTML = optionsHtml;
+            startSel.value = activeInfo.code;
+            endSel.value = activeInfo.code;
+
+            document.getElementById('expStartDay').value = '';
+            document.getElementById('expEndDay').value = '';
+            document.getElementById('expFilteredCountLabel').innerText = getFilteredData().length;
+
+            updateExportRangePreview();
+
+            document.getElementById('exportModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+        }
+
+        function resetExportRangeInputs() {
+            const activeInfo = getMonthInfo(currentMonthCode);
+            document.getElementById('expStartMonth').value = activeInfo.code;
+            document.getElementById('expEndMonth').value = activeInfo.code;
+            document.getElementById('expStartDay').value = '';
+            document.getElementById('expEndDay').value = '';
+            updateExportRangePreview();
+        }
+
+        function getMonthsInExportRange() {
+            const startMonthCode = document.getElementById('expStartMonth')?.value || currentMonthCode;
+            const endMonthCode = document.getElementById('expEndMonth')?.value || currentMonthCode;
+            return getMonthsBetweenCodes(startMonthCode, endMonthCode);
+        }
+
+        function getExportSelectedCols() {
+            const monthsSequence = getMonthsInExportRange();
+            if (monthsSequence.length === 0) return [...dateColumns];
+
+            const startMonthCode = monthsSequence[0].code;
+            const endMonthCode = monthsSequence[monthsSequence.length - 1].code;
+
+            let startDayVal = parseInt(document.getElementById('expStartDay')?.value);
+            let endDayVal = parseInt(document.getElementById('expEndDay')?.value);
+
+            if (monthsSequence.length === 1 && !isNaN(startDayVal) && !isNaN(endDayVal) && startDayVal > endDayVal) {
+                const tempDay = startDayVal;
+                startDayVal = endDayVal;
+                endDayVal = tempDay;
+            }
+
+            const result = [];
+            monthsSequence.forEach(mInfo => {
+                const colsInMonth = (mInfo.code === currentMonthCode && dateColumns.length > 0)
+                    ? dateColumns
+                    : Array.from({ length: mInfo.days }, (_, i) => `${i + 1}-${mInfo.code}`);
+
+                colsInMonth.forEach((colKey, idx) => {
+                    const dayNum = idx + 1;
+                    let include = true;
+                    if (mInfo.code === startMonthCode && !isNaN(startDayVal) && startDayVal >= 1 && dayNum < startDayVal) {
+                        include = false;
+                    }
+                    if (mInfo.code === endMonthCode && !isNaN(endDayVal) && endDayVal >= 1 && dayNum > endDayVal) {
+                        include = false;
+                    }
+                    if (include) result.push(colKey);
+                });
+            });
+
+            return result.length > 0 ? result : [...dateColumns];
+        }
+
+        function updateExportRangePreview() {
+            const cols = getExportSelectedCols();
+            const summaryEl = document.getElementById('expRangeSummaryText');
+            if (!summaryEl) return;
+            if (cols.length === 0) {
+                summaryEl.innerText = 'Rentang kosong';
+                return;
+            }
+            summaryEl.innerText = `Rentang terpilih: ${cols[0]} s/d ${cols[cols.length - 1]} (${cols.length} hari)`;
+        }
+
+        async function fetchExtraMonthsData(monthsList) {
+            const map = new Map();
+            const neededMonths = monthsList.filter(m => m.code !== currentMonthCode);
+
+            await Promise.all(neededMonths.map(async (mInfo) => {
+                if (extraMonthsCache.has(mInfo.code)) {
+                    map.set(mInfo.code, extraMonthsCache.get(mInfo.code));
+                    return;
+                }
+
+                const currentIdx = availableMonths.findIndex(am => am.code === currentMonthCode);
+                if (currentIdx > 0 && availableMonths[currentIdx - 1].code === mInfo.code && Array.isArray(previousMonthData) && previousMonthData.length > 0) {
+                    extraMonthsCache.set(mInfo.code, previousMonthData);
+                    map.set(mInfo.code, previousMonthData);
+                    return;
+                }
+
+                try {
+                    const res = await fetch(`${SERVER_URL}/api/sites/${mInfo.code}`);
+                    if (res.ok) {
+                        const json = await res.json();
+                        const arr = Array.isArray(json) ? json : [];
+                        extraMonthsCache.set(mInfo.code, arr);
+                        map.set(mInfo.code, arr);
+                    } else {
+                        map.set(mInfo.code, []);
+                    }
+                } catch (e) {
+                    map.set(mInfo.code, []);
+                }
+            }));
+
+            return map;
+        }
+
+        async function executeCustomRangeExport() {
+            const btn = document.getElementById('btnExecuteExport');
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 mr-1.5 animate-spin"></i> Mengambil Data...`;
+                lucide.createIcons();
+            }
+
+            try {
+                const monthsSequence = getMonthsInExportRange();
+                const selectedCols = getExportSelectedCols();
+                if (selectedCols.length === 0) {
+                    alert('Rentang tanggal tidak valid atau kosong.');
+                    return;
+                }
+
+                const extraMonthRowsMap = await fetchExtraMonthsData(monthsSequence);
+
+                const onlyFiltered = document.getElementById('expOnlyFilteredRows')?.checked ?? true;
+                const includeDetail = document.getElementById('expIncludeDetailCols')?.checked ?? true;
+
+                const sourceRows = onlyFiltered ? getFilteredData() : siteData;
+                const combinedRows = getCombinedCrossMonthRows(sourceRows, extraMonthRowsMap);
+
+                const baseHeaders = ['NO', 'SITE ID', 'SITE NAME', 'OPSEL', 'KONSORSIUM', 'PROVINSI', 'KAB/KOTA', 'KECAMATAN', 'TYPE BATTERY'];
+                const slaHeaders = ['AVERAGE', 'SLA STATUS'];
+                const detailHeaders = includeDetail
+                    ? ['KATEGORI PROBLEM', 'KATEGORI SUB PROBLEM', 'RCA', 'PROBLEM STATUS', 'SUMM. PROBLEM KATEGORI', 'SUMM. SUB PROBLEM KATEGORI', 'PROBLEM DETAIL', 'PLAN ACTION']
+                    : [];
+
+                const exportHeaders = [...baseHeaders, ...selectedCols, ...slaHeaders, ...detailHeaders];
+
+                const rowsData = combinedRows.map((row, index) => {
+                    const dailyObj = row.daily || {};
+                    const avg = calculateRowAverage(dailyObj, selectedCols);
+                    const statusStr = avg >= SLA_THRESHOLD ? 'Achieved' : 'Not Achieved';
+
+                    const metaCols = [
+                        index + 1,
+                        row.site_id || '',
+                        row.site_name || '',
+                        row.opsel || '',
+                        row.konsorsium || '',
+                        row.provinsi || '',
+                        row.kabkota || '',
+                        row.kecamatan || '',
+                        row.type_battery || 'Green Rhino'
+                    ];
+
+                    const dayVals = selectedCols.map(colKey => {
+                        const v = dailyObj[colKey];
+                        if (v === undefined || v === null || v === '') return '';
+                        const num = parseFloat(v);
+                        return !isNaN(num) ? num : v;
+                    });
+
+                    const slaCols = [parseFloat(avg.toFixed(2)), statusStr];
+
+                    const extraCols = includeDetail
+                        ? [
+                            row.kategori_problem || '',
+                            row.kategori_sub_problem || '',
+                            row.rca || '',
+                            row.problem_status || '',
+                            row.summ_problem_kategori || '',
+                            row.summ_sub_problem_kategori || '',
+                            row.problem_detail || '',
+                            row.plan_action || ''
+                        ]
+                        : [];
+
+                    return [...metaCols, ...dayVals, ...slaCols, ...extraCols];
+                });
+
+                const ws = XLSX.utils.aoa_to_sheet([exportHeaders, ...rowsData]);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, `Data SLA`);
+
+                const rangeTag = `${selectedCols[0]}_to_${selectedCols[selectedCols.length - 1]}`;
+                XLSX.writeFile(wb, `Export_Monitoring_Site_SLA_${rangeTag}.xlsx`);
+
+                closeExportModal();
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        function downloadExcelTemplate() {
+            const exportHeaders = fixedHeaders.filter(h => h !== 'AKSI');
+            const sampleRow = [1, 'PAPP0001', 'YENMANU', 'TELKOMSEL', 'LA-HW-SEI', 'PAPUA TENGAH', 'NABIRE', 'WAPOGA', 'Green Rhino', ...Array(dateColumns.length).fill(100), 100.0, 'Achieved', 'None', 'None', '-', 'Close', 'None', 'None', '-', '-'];
+            const ws = XLSX.utils.aoa_to_sheet([exportHeaders, sampleRow]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, `Template SLA`);
+            XLSX.writeFile(wb, `Template_Monitoring_Site_SLA.xlsx`);
+        }
+
+        function exportVisibleData() {
+            openExportModal();
+        }
+    </script>
+</body>
+</html>
